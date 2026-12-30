@@ -1,0 +1,74 @@
+{
+  "corpus": "kwdlc",
+  "revision": "c6ae49d29eca4e1134c6676d682adf5ed6a25f5a",
+  "sources": {
+    "archive": {
+      "url": "https://codeload.github.com/ku-nlp/KWDLC/tar.gz/c6ae49d29eca4e1134c6676d682adf5ed6a25f5a",
+      "file": "KWDLC.tar.gz",
+      "sha256": "0aec50c1ae4e01258567cdd5edbc794e9885cd776603b05d7da5462dcda6b81f"
+    }
+  },
+  "splits": {
+    "train": {
+      "original": 12271,
+      "sentences": 12271,
+      "utf8_bytes": 1060331,
+      "documents": 3915,
+      "distinct": 12193,
+      "removed": {},
+      "tokens": 194489,
+      "sha256": {
+        "train.txt": "8315f434645ba7d60a0130720f7b259a07bc9b7ce357b015e4bca90192f7158f",
+        "train.jsonl": "d910c0953b6a255c34225366b323fcc97175eb111ed065e7445f769488f014a3",
+        "train.gold": "a95b9baf066131fc09ffd3a180dc2bb83e0738734710d3808a074e1797cf5d14",
+        "train.groups": "993a5ceffe6a5428f8de2dc885251ecd4286593b51ee025eb687f7e077488307"
+      }
+    },
+    "dev": {
+      "original": 1585,
+      "sentences": 1574,
+      "utf8_bytes": 129672,
+      "documents": 512,
+      "distinct": 1574,
+      "removed": {
+        "train": 7,
+        "duplicate": 4
+      },
+      "tokens": 22580,
+      "sha256": {
+        "dev.txt": "f2672c4dae077277bd08b3dfdf867f545e8d6e9c11dd72da8abf676ad992222d",
+        "dev.jsonl": "ab35050d6e13ebd30050ffd8efe15ad34fe4d94f68885e9120eab5b936ffb573",
+        "dev.gold": "1ea316a60e4c4267f2957c5c11924b76564d6ee81c2af58c30b9b08b4b68faca",
+        "dev.groups": "25a3c320b9d6cbe7659c7d174fe79a5e35f3f55f0739c92275379c9e3e81a8cb"
+      }
+    },
+    "test": {
+      "original": 2195,
+      "sentences": 2168,
+      "utf8_bytes": 194136,
+      "documents": 698,
+      "distinct": 2168,
+      "removed": {
+        "train": 20,
+        "duplicate": 7
+      },
+      "tokens": 35698,
+      "sha256": {
+        "test.txt": "209d94325e70be552585df28e01aab9e07ede504f2b0448b89fdb813d12e2073",
+        "test.jsonl": "c143924651b1834ecf0299cab380fe826981121b19f5a41f6105161c8775a761",
+        "test.gold": "bbbfd31cf281fa86ed90c66bcc5c1ea787b4c57ae2ed020943c7219904fa94db",
+        "test.groups": "1c840eeedeb25763abea02346c452fc91ba0d30a1226f78b5ee50cdf1736b860"
+      }
+    }
+  },
+  "lexicon": {
+    "source": "train",
+    "rows": 21168,
+    "surfaces": 19253,
+    "occurrences": 194391,
+    "excluded_occurrences": {
+      "surface_length": 98
+    },
+    "sha256": "bc2560dcee31cee60ea20507ff6b55028e55ab5a8586649cdc1d03e7d526ab9d"
+  }
+}

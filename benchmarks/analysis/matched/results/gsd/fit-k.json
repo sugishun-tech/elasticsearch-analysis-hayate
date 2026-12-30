@@ -1,0 +1,26 @@
+{
+  "states": 100,
+  "train_sentences": 7050,
+  "train_tokens": 168333,
+  "entries": 22392,
+  "surfaces": 20089,
+  "token_frequency": 167124,
+  "alpha": 0.1,
+  "scale": 1000,
+  "estimator": "supervised POS/inflection bigram and lexical emission negative log costs",
+  "unknown": "train-derived unseen bucket; fixed class-to-tag map; original character classes",
+  "train_sha256": "3943bfcdae44cf20584d900b26537f2f558a4026dbfda4a5bc3210b5176a5429",
+  "lexicon_sha256": "dabcadb4f3b0dbf53fc44cac707ba863e8f81cc922e7ebc83f9e6972b0aec22c",
+  "plugin_sha256": "e019a072de6ffb94e18d06fb293b6f5da25724828b32846696a075053a699600",
+  "verified_fst": true,
+  "table_sha256": {
+    "ConnectionCosts.dat": "ee412fe4c4758bfd4538a6c4888755fe46cefb1fc38e614fb21d49d50301dd19",
+    "TokenInfoDictionary$buffer.dat": "3d2e2767fa6a0c8b08886ab4bbbe97c1a4cb3458ec29f8f7a774f35c7c14094c",
+    "TokenInfoDictionary$fst.dat": "58a9b9502766228667d753bb2ec84cfb9aa3937d0e47d87e089c4f6801aa728a",
+    "TokenInfoDictionary$posDict.dat": "c42d67b0045477e94e8c2ec168ccd592449eb7ead753bd227001e7322e9a9e2d",
+    "TokenInfoDictionary$targetMap.dat": "240319516b59dc6d3438309786b3a0da3e0278499c73d12f9bd2fd6b64b9c750",
+    "UnknownDictionary$buffer.dat": "45c82b53d1bfe3a7a372793764e4acf9a6b5b4487b104bcebebb72d3c9547415",
+    "UnknownDictionary$posDict.dat": "1dacc8683e6996df7f785af720d2388b947555c00344fce7a679aabe890c0d38",
+    "UnknownDictionary$targetMap.dat": "9cc80895131b06943ca00488a17714f0e73d44099de50d556158e7426be01b3f"
+  }
+}

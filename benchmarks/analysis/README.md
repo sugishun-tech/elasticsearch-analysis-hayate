@@ -4,6 +4,8 @@
 
 2026年12月30日、Elasticsearch 9.6.0 で [analysis-hayate 0.2.0](https://github.com/sugishun-tech/elasticsearch-analysis-hayate/commit/079fdda683f4fdce6038e66b651f9f8060eb2ab3) の単独版と [公式 analysis-kuromoji 9.6.0](https://www.elastic.co/docs/reference/elasticsearch/plugins/analysis-kuromoji) を測定した。比較用の公式 ZIP はベンチマーク専用。各 JVM は片方のプラグインだけを読み込む。通常のビルド、テスト、配布物には追加の依存が生じない。
 
+[同じ train・dev・test と基礎辞書での再学習比較](matched/README.md)を追加した。配布版も同じ計測手順で再測定した。[結果表](matched/results/REPORT.md)に両条件を併記している。
+
 ## 結果の読み方
 
 この計測では「速度」を入力あたりの解析処理量、「精度」を検索順位・語の区間と原形・固定例への一致に分けた。旧版 0.0.1 の計測とは句読点処理、コーパスの重複除外、アナライザーの構成が異なる。旧版からの速度変化を求める場合は旧版も同じ条件で測る必要がある。

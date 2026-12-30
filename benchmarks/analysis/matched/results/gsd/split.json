@@ -1,0 +1,79 @@
+{
+  "corpus": "gsd",
+  "revision": "33e7310b58308e85fd2b33a2fc3ef3e434f821c7",
+  "sources": {
+    "train": {
+      "url": "https://raw.githubusercontent.com/UniversalDependencies/UD_Japanese-GSD/33e7310b58308e85fd2b33a2fc3ef3e434f821c7/ja_gsd-ud-train.conllu",
+      "file": "ja_gsd-ud-train.conllu",
+      "sha256": "99f67fd88257e7cfe81d81c4b8ee98aff85fc22bb525d907475a2856c8cfa9f3"
+    },
+    "dev": {
+      "url": "https://raw.githubusercontent.com/UniversalDependencies/UD_Japanese-GSD/33e7310b58308e85fd2b33a2fc3ef3e434f821c7/ja_gsd-ud-dev.conllu",
+      "file": "ja_gsd-ud-dev.conllu",
+      "sha256": "18d266e29336ef619787a928d89d20f2e64188be70d5b37829e3aadc5bb6b841"
+    },
+    "test": {
+      "url": "https://raw.githubusercontent.com/UniversalDependencies/UD_Japanese-GSD/33e7310b58308e85fd2b33a2fc3ef3e434f821c7/ja_gsd-ud-test.conllu",
+      "file": "ja_gsd-ud-test.conllu",
+      "sha256": "5f50ee6ed45c7ebda3787e593eaf5e9a225f25e53f6b4b32df778031862c843f"
+    }
+  },
+  "splits": {
+    "train": {
+      "original": 7050,
+      "sentences": 7050,
+      "utf8_bytes": 802576,
+      "documents": 7050,
+      "distinct": 7050,
+      "removed": {},
+      "tokens": 168333,
+      "sha256": {
+        "train.txt": "d531a421d2d569f0024dfbac285c6d101df547fa8d6a114dcfc9be8021d30590",
+        "train.jsonl": "3943bfcdae44cf20584d900b26537f2f558a4026dbfda4a5bc3210b5176a5429",
+        "train.gold": "d4202f4e129caa3bf1a537ac96244dbc2868a9a043b26945c681deb1584ef63c",
+        "train.groups": "260c6e459674186e1882376ce541a9ab58d263b17cc1b4c66ce361e80cd8797d"
+      }
+    },
+    "dev": {
+      "original": 507,
+      "sentences": 507,
+      "utf8_bytes": 58438,
+      "documents": 507,
+      "distinct": 507,
+      "removed": {},
+      "tokens": 12287,
+      "sha256": {
+        "dev.txt": "bb1bff4ff07680cf8bc117d86725596a61c86a0ede04da8f9fa204f5796a3ff0",
+        "dev.jsonl": "1868ed988c167c6423d1613f5deea21a161be726180df905b6969f54614a66f0",
+        "dev.gold": "0afe5b91dd6968ad3d990ed8b034dd0f09c657b72afaa92984d125cc39ebe17d",
+        "dev.groups": "cef7c39724d3b9751480bbff29c328029e7030973905814d6db476691586a682"
+      }
+    },
+    "test": {
+      "original": 543,
+      "sentences": 543,
+      "utf8_bytes": 62260,
+      "documents": 543,
+      "distinct": 543,
+      "removed": {},
+      "tokens": 13034,
+      "sha256": {
+        "test.txt": "ecc085aac12c61edadec0d10b4b26658aac920a2ccd03b6e65102d1605b194d3",
+        "test.jsonl": "b59a9f7f5fed72a8e786ccf973341ce64a227e7963842db3ed97111966de8af2",
+        "test.gold": "dbb7e477889709aeebc305702737c6bd6e65c4575267488a70af1a5bfd18e2a7",
+        "test.groups": "efc0f104a5809132390f669e68d222ead75ecf8ad3a0073a1b76c43501bd67f9"
+      }
+    }
+  },
+  "lexicon": {
+    "source": "train",
+    "rows": 22392,
+    "surfaces": 20089,
+    "occurrences": 167124,
+    "excluded_occurrences": {
+      "space_or_delimiter": 1110,
+      "surface_length": 99
+    },
+    "sha256": "dabcadb4f3b0dbf53fc44cac707ba863e8f81cc922e7ebc83f9e6972b0aec22c"
+  }
+}

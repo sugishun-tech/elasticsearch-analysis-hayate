@@ -1,0 +1,30 @@
+{
+  "engine": "hayate",
+  "surfaces": 19253,
+  "boundary": {
+    "cost": 0.18,
+    "epochs": 20,
+    "seed": 317,
+    "dev_q8_boundary_f1": {
+      "1": 0.9637682860966962,
+      "5": 0.9622519313503262,
+      "10": 0.9628995301687227,
+      "15": 0.9621231402855226,
+      "20": 0.96210141743936
+    }
+  },
+  "tags": {
+    "depth": 16,
+    "gain": 0.9,
+    "synthetic_numerals_added": 0
+  },
+  "sha256": {
+    "train.jsonl": "d910c0953b6a255c34225366b323fcc97175eb111ed065e7445f769488f014a3",
+    "dev.jsonl": "ab35050d6e13ebd30050ffd8efe15ad34fe4d94f68885e9120eab5b936ffb573",
+    "lexicon.jsonl": "bc2560dcee31cee60ea20507ff6b55028e55ab5a8586649cdc1d03e7d526ab9d",
+    "refine.bin": "6ed2a8e85d903baf4f52e5824c45d07955138c3e6c7f2fb2ea0ccd60efef5f66",
+    "tags.bin": "6d72e8fba48c8c0ae6cbde49c094743c56e2c0804b34a80fb611b75369b0c263",
+    "analysis-hayate-0.2.0-es9.zip": "72b93f47fb2e42b0280d84d8722458e4470b6461ce3880cbe5ce884aebd9b3d8",
+    "hayate.zip": "6f885819a5f344be69de5d6550ef9a8e6414820bc0e65cf38c287c717a0c3b10"
+  }
+}

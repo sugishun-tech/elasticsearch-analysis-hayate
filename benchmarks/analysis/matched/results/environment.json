@@ -1,0 +1,38 @@
+{
+  "host": "Linux 6.18.64 x86_64",
+  "cpu": "INTEL(R) XEON(R) PLATINUM 8573C",
+  "logical_cpu": {
+    "kwdlc": 2,
+    "gsd": 3
+  },
+  "python": "3.12.16",
+  "numpy": "2.3.5",
+  "cc": "cc (Debian 14.2.0-19) 14.2.0",
+  "javac": "javac 21.0.13.1",
+  "java": "openjdk version \"27.0.1.1\" 2026-11-17",
+  "es": "elasticsearch-9.6.0",
+  "lucene": "10.5.2",
+  "trainer_url": "https://codeload.github.com/sugishun-tech/hayate/tar.gz/af1e50c1064272171cc37998bf6f328e123002e5",
+  "vm": [
+    "-Xms768m",
+    "-Xmx768m",
+    "-XX:+UseSerialGC",
+    "-XX:ActiveProcessorCount=1",
+    "-Xbatch"
+  ],
+  "forks": 4,
+  "warmup_rounds": 3,
+  "rounds": 5,
+  "minimum_bytes": 262144,
+  "paired_document_bootstrap": {
+    "seed": 20261230,
+    "samples": 10000
+  },
+  "sha256": {
+    "analysis-hayate-0.2.0-es9.zip": "72b93f47fb2e42b0280d84d8722458e4470b6461ce3880cbe5ce884aebd9b3d8",
+    "analysis-kuromoji-9.6.0.zip": "b0cf913c790df8431e4d31f461a69d4275a816801d36ee7cd3847ded4e64d779",
+    "hayate.tar.gz": "b47e82b05c56ffbd82286f5fff25d4dcbe946d4946427776a96e70c85dfcd3f8",
+    "elasticsearch-9.6.0.jar": "3645c49a02c36ff6e48dd60da2742d3e21f52fe7159d66b6a6d07611c7e66c26",
+    "lucene-core-10.5.2.jar": "39210e1024da5c31d1ad7571d622ebb122a8c4e23ff42e9bc380124973d8c635"
+  }
+}
