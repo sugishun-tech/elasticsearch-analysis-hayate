@@ -43,4 +43,4 @@ POST /_analyze
 
 Kuromoji からは解析コンポーネント名の `kuromoji` を `hayate` に置換する。`ja_stop` などはそのまま使える。分割結果や品詞は異なる場合があるため、新しいインデックスに再索引して確認する。
 
-[設定と検索例](docs/analysis.md) ・ [更新・削除・リリース](docs/development.md)
+[設定と検索例](docs/analysis.md) ・ [更新・削除・リリース](docs/development.md) ・ [Kuromoji との速度・精度比較](benchmarks/analysis/README.md)

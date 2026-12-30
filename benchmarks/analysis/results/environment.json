@@ -1,0 +1,42 @@
+{
+  "host": "Linux 6.18.64 x86_64",
+  "cpu": "INTEL(R) XEON(R) PLATINUM 8573C",
+  "logical_cpu": 2,
+  "java": [
+    "openjdk version \"27.0.1.1\" 2026-11-17",
+    "OpenJDK Runtime Environment (build 27.0.1.1+4-22)",
+    "OpenJDK 64-Bit Server VM (build 27.0.1.1+4-22, mixed mode, sharing)"
+  ],
+  "python": "3.12.16",
+  "numpy": "2.3.5",
+  "pyarrow": "25.0.1",
+  "es": "elasticsearch-9.6.0",
+  "lucene": "10.5.2",
+  "vm": [
+    "-Xms768m",
+    "-Xmx768m",
+    "-XX:+UseSerialGC",
+    "-XX:ActiveProcessorCount=1",
+    "-Xbatch"
+  ],
+  "forks_per_engine": 4,
+  "warmup_rounds": 2,
+  "rounds": 5,
+  "minimum_bytes_per_sample": 262144,
+  "sha256": {
+    "analysis-hayate-0.2.0-es9.zip": "72b93f47fb2e42b0280d84d8722458e4470b6461ce3880cbe5ce884aebd9b3d8",
+    "analysis-kuromoji-9.6.0.zip": "b0cf913c790df8431e4d31f461a69d4275a816801d36ee7cd3847ded4e64d779",
+    "analysis-hayate-0.2.0.jar": "f8e7a2fd83e29bb9497b26fbd33729ab0c3dbb81f75bc170d28a959421eae83c",
+    "analysis-kuromoji-9.6.0.jar": "3539fee02b4a779416824139094e6d53f99257de6a7ffb5462a381ef947868a1",
+    "lucene-analysis-kuromoji-10.5.2.jar": "47f064ee0259e7c9b3f460e65a8f905730eadea351b50e57d6f4faa822edfcf4",
+    "docs.txt": "2d78bac168c1d84a5f091bd9bbb7e0b6f546ed16c819a3467fd087b2e2f6256e",
+    "gsd.txt": "ecc085aac12c61edadec0d10b4b26658aac920a2ccd03b6e65102d1605b194d3",
+    "jobs.txt": "752100273cf865e911e9d0ba7935b5b73c32c2129d5b2eb7dd8bc77982399798",
+    "kwdlc.txt": "209d94325e70be552585df28e01aab9e07ede504f2b0448b89fdb813d12e2073",
+    "queries.txt": "9b08a32f5b18c16935901f048bd1f460504f60852e86b90e3cd2487fed836bdb",
+    "query.txt": "4a2647ddff5121ec8f125cea2990611f0a5f419a1bd7f51afc147182a944f12d",
+    "cases.tsv": "ba4beccf3815bcdcac324d10f6ff765cb044504d994471dc3384225bbada8f95",
+    "AnalysisBench.java": "10d22413d8af54b88f220a2d8fea0e5a758dd131a3ae2a42bbcd6c5f37117f74",
+    "Evaluate.java": "0beadab67943ebf56ff238f381d9a78305748c32ef76e285eca3e60f9b10ba0a"
+  }
+}

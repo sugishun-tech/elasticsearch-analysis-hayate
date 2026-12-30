@@ -1,0 +1,11 @@
+dataset	profile	sentences	same_terms	same_graph
+kwdlc	raw	2168	346	346
+kwdlc	base	2168	201	201
+kwdlc	reading	2168	293	293
+kwdlc	standard	2168	683	376
+kwdlc	search	2168	662	339
+gsd	raw	543	84	84
+gsd	base	543	56	56
+gsd	reading	543	58	58
+gsd	standard	543	145	79
+gsd	search	543	144	69

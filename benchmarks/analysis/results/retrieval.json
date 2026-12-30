@@ -1,0 +1,45 @@
+{
+  "dataset": "hotchpotch/JQaRA",
+  "author": "Yuichi Tateno",
+  "split": "test",
+  "source": "https://huggingface.co/datasets/hotchpotch/JQaRA",
+  "card": "https://huggingface.co/datasets/hotchpotch/JQaRA/blob/e8016f8cf40f2fd51145be618ebc5a0963831d42/README.md",
+  "revision": "e8016f8cf40f2fd51145be618ebc5a0963831d42",
+  "url": "https://huggingface.co/datasets/hotchpotch/JQaRA/resolve/e8016f8cf40f2fd51145be618ebc5a0963831d42/data/test-00000-of-00001.parquet",
+  "sha256": "866366b268f94451b34c14a453cfbe81c57499b0bc052e9bf1e02c5363012cfe",
+  "bytes": 61927647,
+  "license": {
+    "question": "JAQKET (AI王), CC BY-SA 4.0",
+    "title,text": "Japanese Wikipedia contributors, CC BY-SA 4.0 or GFDL",
+    "terms": "https://creativecommons.org/licenses/by-sa/4.0/"
+  },
+  "queries": 1667,
+  "documents": 144372,
+  "candidates_per_query": 100,
+  "judgments": 166700,
+  "positives": 16204,
+  "positives_per_query": {
+    "min": 1,
+    "max": 28
+  },
+  "task": "Rerank only the 100 judged candidates per query, including zero-score hits.",
+  "document": "title + ASCII space + text, deduplicated globally by passage_row_id",
+  "query": "question only",
+  "encoding": "UTF-8, LF, embedded line breaks replaced with ASCII spaces",
+  "qrels": "zero-based queryIndex TAB docIndex TAB binary label (includes 0), no header",
+  "order": "SHA-256 of UTF-8 q_id and passage_row_id respectively, ascending. Tie by docIndex.",
+  "files": {
+    "docs.txt": {
+      "sha256": "2d78bac168c1d84a5f091bd9bbb7e0b6f546ed16c819a3467fd087b2e2f6256e",
+      "bytes": 86983481
+    },
+    "queries.txt": {
+      "sha256": "9b08a32f5b18c16935901f048bd1f460504f60852e86b90e3cd2487fed836bdb",
+      "bytes": 253026
+    },
+    "qrels.tsv": {
+      "sha256": "a1fbb147decbaa618c70052a9523d3c0160ea2de6314a95148a5da04ab6ea116",
+      "bytes": 2094425
+    }
+  }
+}

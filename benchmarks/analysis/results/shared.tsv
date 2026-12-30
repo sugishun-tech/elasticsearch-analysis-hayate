@@ -1,0 +1,6 @@
+dataset	profile	subset	gold_spans	hayate_correct	kuromoji_correct
+kwdlc	base	all	25943	25761	25027
+kwdlc	base	changed	3115	2998	2270
+kwdlc	reading	all	25939	25600	25458
+gsd	base	all	8475	7097	7253
+gsd	base	changed	1442	242	241

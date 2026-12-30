@@ -1,0 +1,62 @@
+{
+  "kwdlc": {
+    "source": {
+      "commit": "c6ae49d29eca4e1134c6676d682adf5ed6a25f5a",
+      "file": "KWDLC.tar.gz",
+      "url": "https://codeload.github.com/ku-nlp/KWDLC/tar.gz/c6ae49d29eca4e1134c6676d682adf5ed6a25f5a",
+      "sha256": "0aec50c1ae4e01258567cdd5edbc794e9885cd776603b05d7da5462dcda6b81f",
+      "notes": "https://github.com/ku-nlp/KWDLC/blob/c6ae49d29eca4e1134c6676d682adf5ed6a25f5a/README.md",
+      "split": "id/split_for_pas/test.id, excluding exact train.id sentences",
+      "labels": "JUMAN/KNP, original lemma and surface reading (full-width kana only)",
+      "content_pos": [
+        "名詞",
+        "動詞",
+        "形容詞",
+        "副詞"
+      ]
+    },
+    "test_sentences": 2195,
+    "train_matches_removed": 20,
+    "duplicates_removed": 7,
+    "sentences": 2168,
+    "documents": 698,
+    "tokens": 35698,
+    "lemmas": 35698,
+    "readings": 31300,
+    "content": 17639,
+    "utf8_bytes_without_newlines": 194136,
+    "txt_sha256": "209d94325e70be552585df28e01aab9e07ede504f2b0448b89fdb813d12e2073",
+    "jsonl_sha256": "bbbfd31cf281fa86ed90c66bcc5c1ea787b4c57ae2ed020943c7219904fa94db"
+  },
+  "gsd": {
+    "source": {
+      "commit": "33e7310b58308e85fd2b33a2fc3ef3e434f821c7",
+      "file": "ja_gsd-ud-test.conllu",
+      "url": "https://raw.githubusercontent.com/UniversalDependencies/UD_Japanese-GSD/33e7310b58308e85fd2b33a2fc3ef3e434f821c7/ja_gsd-ud-test.conllu",
+      "sha256": "5f50ee6ed45c7ebda3787e593eaf5e9a225f25e53f6b4b32df778031862c843f",
+      "notes": "https://github.com/UniversalDependencies/UD_Japanese-GSD/blob/33e7310b58308e85fd2b33a2fc3ef3e434f821c7/README.md",
+      "split": "UD Japanese GSD r2.19 test, UD Japanese GSD contributors (CC BY-SA 4.0)",
+      "labels": "short units, CoNLL-U LEMMA and UPOS, no surface reading",
+      "content_pos": [
+        "NOUN",
+        "PROPN",
+        "NUM",
+        "VERB",
+        "ADJ",
+        "ADV"
+      ]
+    },
+    "test_sentences": 543,
+    "train_matches_removed": null,
+    "duplicates_removed": 0,
+    "sentences": 543,
+    "documents": 543,
+    "tokens": 13034,
+    "lemmas": 13034,
+    "readings": 0,
+    "content": 6355,
+    "utf8_bytes_without_newlines": 62260,
+    "txt_sha256": "ecc085aac12c61edadec0d10b4b26658aac920a2ccd03b6e65102d1605b194d3",
+    "jsonl_sha256": "dbb7e477889709aeebc305702737c6bd6e65c4575267488a70af1a5bfd18e2a7"
+  }
+}
