@@ -1,0 +1,134 @@
+#!/usr/bin/env python3
+"""Package stable API plugins with javac, Python 3.10+ and pinned Maven Central artifacts."""
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+from urllib.request import urlopen
+from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile, ZipInfo
+
+ROOT = Path(__file__).resolve().parents[1]
+BUILD = ROOT / "build"
+SRC = ROOT / "src/main"
+DIST = BUILD / "distributions"
+VERSION = (ROOT / "VERSION").read_text().strip()
+TARGETS = {"8": ("8.19.0", "9.12.2", 17), "9": ("9.0.0", "10.1.0", 21)}
+PACKAGE = "tech.sugishun.hayate"
+NAME = "analysis-hayate"
+if not re.fullmatch(r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)", VERSION):
+    sys.exit("Expected VERSION in the form 0.0.1")
+
+
+def hashes(file):
+    return {name: sha for sha, name in (line.split() for line in file.read_text().splitlines())}
+
+
+def dependencies(es, lucene, offline):
+    expected = hashes(ROOT / "tools/dependencies.sha256")
+    for group, artifact, version in [
+        ("org/elasticsearch/plugin", "elasticsearch-plugin-api", es),
+        ("org/elasticsearch/plugin", "elasticsearch-plugin-analysis-api", es),
+        ("org/apache/lucene", "lucene-core", lucene),
+        ("org/apache/lucene", "lucene-analysis-common", lucene),
+    ]:
+        filename = f"{artifact}-{version}.jar"
+        dest = BUILD / "deps" / filename
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        if not dest.exists():
+            if offline:
+                sys.exit(f"Missing cached dependency {dest}")
+            url = f"https://repo.maven.apache.org/maven2/{group}/{artifact}/{version}/{filename}"
+            print(f"Downloading {filename}", flush=True)
+            with urlopen(url, timeout=90) as response:
+                data = response.read()
+            if hashlib.sha256(data).hexdigest() != expected[filename]:
+                sys.exit(f"Checksum mismatch for {url}")
+            dest.write_bytes(data)
+        if hashlib.sha256(dest.read_bytes()).hexdigest() != expected[filename]:
+            sys.exit(f"Checksum mismatch for {dest}")
+        yield dest
+
+
+def put(archive, name, data, method=ZIP_DEFLATED):
+    entry = ZipInfo(name, date_time=(1980, 1, 1, 0, 0, 0))
+    entry.external_attr = 0o100644 << 16
+    entry.create_system = 3
+    archive.writestr(entry, data, compress_type=method, compresslevel=6)
+
+
+def compile_java(root, output, classpath, release):
+    if output.exists():
+        shutil.rmtree(output)
+    output.mkdir(parents=True)
+    subprocess.run(["javac", "--release", str(release), "-Xlint:all", "-Werror", "-proc:none",
+                    "-encoding", "UTF-8", "-cp", classpath, "-d", output,
+                    *sorted(root.rglob("*.java"))], check=True)
+
+
+def build(major, args):
+    es, lucene, java = TARGETS[major]
+    cp = os.pathsep.join(map(str, dependencies(es, lucene, args.offline)))
+    work = BUILD / f"es{major}"
+    classes = work / "classes"
+    compile_java(SRC / "java", classes, cp, java)
+    jar = work / f"{NAME}-{VERSION}.jar"
+    with ZipFile(jar, "w") as z:
+        put(z, "META-INF/MANIFEST.MF", f"Manifest-Version: 1.0\r\nImplementation-Version: {VERSION}\r\n\r\n".encode())
+        for f in sorted(classes.rglob("*.class")):
+            put(z, f.relative_to(classes).as_posix(), f.read_bytes())
+        for filename, expected in hashes(ROOT / "models/SHA256SUMS").items():
+            content = (ROOT / filename).read_bytes()
+            if hashlib.sha256(content).hexdigest() != expected:
+                sys.exit(f"Checksum mismatch for {filename}")
+            put(z, PACKAGE.replace(".", "/") + "/" + Path(filename).name, content)
+    DIST.mkdir(parents=True, exist_ok=True)
+    dest = DIST / f"{NAME}-{VERSION}-es{major}.zip"
+    descriptor = "stable-plugin-descriptor.properties"
+    template = (SRC / descriptor).read_text()
+    named = (SRC / "named_components.json").read_bytes()
+    with ZipFile(dest, "w") as z:
+        put(z, descriptor, template.format(version=VERSION, java=java, es=es).encode("ascii"))
+        put(z, "named_components.json", named)
+        put(z, jar.name, jar.read_bytes(), ZIP_STORED)
+        for f in ["LICENSE", "NOTICE.txt", "licenses/HAYATE-LICENSE", "licenses/JUMAN-COPYING"]:
+            put(z, f, (ROOT / f).read_bytes())
+    checksum = hashlib.sha512(dest.read_bytes()).hexdigest()
+    dest.with_suffix(".zip.sha512").write_text(f"{checksum}  {dest.name}\n", encoding="ascii")
+    print(f"Built {dest.name} against Elasticsearch {es}, Lucene {lucene}", flush=True)
+    if args.test or args.hayate:
+        tests = work / "tests"
+        cp = os.pathsep.join((str(jar), cp))
+        compile_java(ROOT / "src/test/java", tests, cp, java)
+        cp = os.pathsep.join((str(tests), cp))
+        if args.test:
+            components = [f"{api}={name}={impl}" for api, items in json.loads(named).items()
+                          for name, impl in items.items()]
+            subprocess.run(["java", "-ea", "-cp", cp, PACKAGE + ".Tests", *components], check=True)
+        if args.hayate:
+            command = [sys.executable, ROOT / "tools/parity.py", "--classpath", cp, "--hayate", args.hayate]
+            if args.corpus:
+                command.extend(["--corpus", args.corpus])
+            subprocess.run(command, check=True)
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--es", choices=TARGETS, help="one major only (default: both)")
+    p.add_argument("--test", action="store_true", help="run Java tests against the packaged JAR")
+    p.add_argument("--offline", action="store_true", help="use verified local build/deps only")
+    p.add_argument("--hayate", type=Path, help="built hayate 0.5.0 checkout for C parity")
+    p.add_argument("--corpus", type=Path, help="optional alternate input file for --hayate")
+    args = p.parse_args()
+    if args.corpus and not args.hayate:
+        p.error("--corpus requires --hayate")
+    for major in [args.es] if args.es else TARGETS:
+        build(major, args)
+
+
+if __name__ == "__main__":
+    main()

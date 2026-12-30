@@ -1,0 +1,94 @@
+name: Build, test and release
+on:
+  push:
+    branches: [main]
+    tags: ['*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Elasticsearch ${{ matrix.es }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - major: '8'
+            es: '8.19.27'
+            sha512: dceaea0318dcaa62aee3597a12a9cd5e3f460ef3a587979d349aad70edc4db097f03312f1a774e67d84148933f15494be896991dd14e6211fe99e9270331031f
+          - major: '9'
+            es: '9.6.0'
+            sha512: 7a8f2dc3e808ec3846da9cec21a5ddcba8cbac570d5180e35efe1dc990eef2399be25edebb21362524ad40b0cf8fdc7a956dffe95c99901dd15f4df1a54e255e
+    env:
+      ES_VERSION: ${{ matrix.es }}
+      MAJOR: ${{ matrix.major }}
+      ES_SHA512: ${{ matrix.sha512 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check release tag
+        if: github.ref_type == 'tag'
+        run: python3 tools/check_tag.py "$GITHUB_REF_NAME"
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Check out the reference C implementation
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: sugishun-tech/hayate
+          ref: af1e50c1064272171cc37998bf6f328e123002e5
+          path: build/reference
+          persist-credentials: false
+      - name: Compile, test the packaged JAR and compare with C
+        run: |
+          make -C build/reference -j2 build/hayate
+          python3 tools/build.py --es "$MAJOR" --test --hayate build/reference
+      - name: Install and run a disposable node
+        run: |
+          tarball="elasticsearch-${ES_VERSION}-linux-x86_64.tar.gz"
+          curl -fsSL --retry 3 "https://artifacts.elastic.co/downloads/elasticsearch/$tarball" -o "$RUNNER_TEMP/$tarball"
+          echo "$ES_SHA512  $RUNNER_TEMP/$tarball" | sha512sum -c -
+          tar xzf "$RUNNER_TEMP/$tarball" -C "$RUNNER_TEMP"
+          python3 tools/registry.py "$RUNNER_TEMP/elasticsearch-$ES_VERSION" "build/distributions/analysis-hayate-$(cat VERSION)-es$MAJOR.zip"
+          python3 tools/smoke.py "$RUNNER_TEMP/elasticsearch-$ES_VERSION" "build/distributions/analysis-hayate-$(cat VERSION)-es$MAJOR.zip"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: plugin-es${{ matrix.major }}
+          path: build/distributions/analysis-hayate-*-es${{ matrix.major }}.zip*
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
+
+  release:
+    name: Publish tested ZIPs
+    needs: verify
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: plugin-es*
+          path: artifacts
+          merge-multiple: true
+      - name: Verify and publish both versions
+        working-directory: artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for major in 8 9; do
+            file="analysis-hayate-${GITHUB_REF_NAME}-es${major}.zip"
+            test -s "$file"
+            sha512sum -c "$file.sha512"
+          done
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "analysis-hayate $GITHUB_REF_NAME" --generate-notes ./*.zip ./*.sha512

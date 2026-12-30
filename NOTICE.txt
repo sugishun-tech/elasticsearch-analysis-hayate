@@ -1,0 +1,18 @@
+analysis-hayate is a community plugin. It is not affiliated with Elastic.
+
+Java port of the hayate 0.5.0 inference code and unchanged models
+https://github.com/sugishun-tech/hayate/tree/af1e50c1064272171cc37998bf6f328e123002e5
+Copyright (c) 2026 Hayate contributors. See licenses/HAYATE-LICENSE.
+
+refine.bin and tags.bin contain dictionary data derived from mecab-jumandic
+7.0-20130310, including the Jagger dictionary corrections.
+Copyright (c) 2005 University of Tokyo. All rights reserved.
+See licenses/JUMAN-COPYING for the original terms and disclaimer.
+
+Model training used the training portion of Kyoto University Web Document
+Leads Corpus (KWDLC). The corpus and the training sentences are not included.
+https://github.com/ku-nlp/KWDLC/tree/c6ae49d29eca4e1134c6676d682adf5ed6a25f5a
+https://github.com/sugishun-tech/hayate/blob/0.5.0/NOTICE.md
+
+Elasticsearch and Apache Lucene are compile-time and host dependencies.
+Their libraries are not bundled with the plugin.

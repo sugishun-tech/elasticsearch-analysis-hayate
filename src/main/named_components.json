@@ -1,0 +1,15 @@
+{
+  "org.elasticsearch.plugin.analysis.AnalyzerFactory": {
+    "hayate": "tech.sugishun.hayate.HayateAnalyzerFactory"
+  },
+  "org.elasticsearch.plugin.analysis.TokenizerFactory": {
+    "hayate_tokenizer": "tech.sugishun.hayate.HayateTokenizerFactory"
+  },
+  "org.elasticsearch.plugin.analysis.TokenFilterFactory": {
+    "hayate_baseform": "tech.sugishun.hayate.BaseFormFactory",
+    "hayate_key": "tech.sugishun.hayate.KeyFactory",
+    "hayate_part_of_speech": "tech.sugishun.hayate.PartOfSpeechFactory",
+    "hayate_readingform": "tech.sugishun.hayate.ReadingFormFactory",
+    "hayate_stemmer": "tech.sugishun.hayate.StemmerFactory"
+  }
+}
