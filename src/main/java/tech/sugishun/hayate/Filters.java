@@ -5,6 +5,9 @@ import java.util.Set;
 import org.apache.lucene.analysis.FilteringTokenFilter;
 import org.apache.lucene.analysis.TokenFilter;
 import org.apache.lucene.analysis.TokenStream;
+import org.apache.lucene.analysis.ja.JapaneseBaseFormFilter;
+import org.apache.lucene.analysis.ja.JapaneseKatakanaStemFilter;
+import org.apache.lucene.analysis.ja.JapanesePartOfSpeechStopFilter;
 import org.apache.lucene.analysis.tokenattributes.CharTermAttribute;
 import org.apache.lucene.analysis.tokenattributes.KeywordAttribute;
 
@@ -37,50 +40,38 @@ final class Filters {
 
     static TokenStream baseForm(TokenStream input) {
         Morphology attr = input.getAttribute(Morphology.class);
-        if (attr == null) return input;
+        if (attr == null) return new JapaneseBaseFormFilter(input);
         return new Rewrite(input) {
             @Override String replacement() {
                 Tags.Tag tag = attr.tag();
-                return tag == null || tag.unknown() || tag.lemma().equals("*") ? null : tag.lemma();
+                if (tag == null || tag.unknown() || tag.lemma().equals("*")) return null;
+                // JUMAN sometimes stores a width variant as the lemma (C++ → Ｃ＋＋).
+                if (tag.lemma().contentEquals(term) || tag.lemma().equals(Kana.alternate(term.toString()))) return null;
+                return tag.lemma();
             }
         };
     }
 
-    static TokenStream reading(TokenStream input) {
-        Morphology attr = input.getAttribute(Morphology.class);
-        if (attr == null) return input;
+    static TokenStream hiragana(TokenStream input) {
         return new Rewrite(input) {
             @Override String replacement() {
-                Tags.Tag tag = attr.tag();
-                if (tag == null || tag.reading().equals("*")) return null;
-                String reading = tag.reading();
-                String kana = Kana.reading(reading);
-                return kana.equals("*") ? reading : kana;
+                String kana = Kana.reading(term.toString());
+                return kana.equals("*") ? null : kana;
             }
         };
     }
 
     static TokenStream stop(TokenStream input, Set<String> stopTags) {
         Morphology attr = input.getAttribute(Morphology.class);
-        if (attr == null) return input;
+        if (attr == null) return new JapanesePartOfSpeechStopFilter(input, stopTags);
         return new FilteringTokenFilter(input) {
             @Override protected boolean accept() {
-                return attr.tag() == null || !stopTags.contains(attr.tag().pos());
+                return attr.tag() == null || !PosTags.matches(attr.tag(), stopTags);
             }
         };
     }
 
     static TokenStream stem(TokenStream input, int minimumLength) {
-        return new Rewrite(input) {
-            @Override String replacement() {
-                int size = term.length();
-                if (size < minimumLength || term.charAt(size - 1) != 'ー') return null;
-                for (int i = 0; i < size - 1; i++) {
-                    char c = term.charAt(i);
-                    if ((c < 'ァ' || c > 'ヺ') && c != 'ー') return null;
-                }
-                return term.subSequence(0, size - 1).toString();
-            }
-        };
+        return new JapaneseKatakanaStemFilter(input, minimumLength);
     }
 }

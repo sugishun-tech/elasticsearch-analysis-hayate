@@ -3,12 +3,14 @@ ES ?=
 VERSION := $(strip $(shell cat VERSION))
 BUILD = $(PYTHON) tools/build.py $(if $(ES),--es $(ES))
 
-.PHONY: all build test parity smoke clean
+.PHONY: all build test coexist parity smoke clean
 all: build
 build:
 	$(BUILD)
 test:
 	$(BUILD) --test
+coexist:
+	$(BUILD) --test --coexist
 parity:
 	$(BUILD) --test --hayate "$(or $(HAYATE),../hayate)" $(if $(CORPUS),--corpus "$(CORPUS)")
 smoke: test

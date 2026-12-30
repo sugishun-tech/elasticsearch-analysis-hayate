@@ -20,10 +20,12 @@
 
 ## ビルド
 
-JDK 21 の `java` と `javac`、Python 3.10 以上を PATH に置く。Makefile は Python スクリプトの呼び出し用。初回は Maven Central からコンパイル用の JAR を取得し、[固定の SHA-256](../tools/dependencies.sha256) と照合する。外部依存の JAR は配布物に含めない。
+JDK 21 の `java` と `javac`、Python 3.10 以上を PATH に置く。Makefile は Python スクリプトの呼び出し用。初回は Maven Central からコンパイル用の JAR を取得し、[固定の SHA-256](../tools/dependencies.sha256) と照合する。Lucene の `lucene-analysis-kuromoji` のみを未改変で同梱する。ライセンスと IPADIC の配布条件は同 JAR の `META-INF` にある。Elasticsearch のプラグイン API、Lucene core、analysis-common はホストから読み込む。
 
 ```sh
 make test
+# 公式 Kuromoji と同時に入れる場合の ZIP
+make coexist
 # 9 系のみを作る場合
 make test ES=9
 # 取得済み依存だけで再ビルド
@@ -31,7 +33,7 @@ python3 tools/build.py --offline --test
 (cd build/distributions && sha512sum -c ./*.sha512)
 ```
 
-出力は `build/distributions/`。プラグイン ZIP はルート直下に `stable-plugin-descriptor.properties`、`named_components.json`、本体 JAR とライセンス類を含む。GitHub のソース ZIP はインストールには使えない。
+出力は `build/distributions/`。プラグイン ZIP はルート直下に `stable-plugin-descriptor.properties`、`named_components.json`、本体 JAR、Lucene 日本語解析 JAR とライセンス類を含む。GitHub のソース ZIP はインストールには使えない。
 
 ## C 版との照合
 
@@ -64,6 +66,19 @@ python3 tools/smoke.py "$ES_HOME" "$ZIP"
 
 0.0.1 の作成時に 8.19.0、8.19.27、9.0.0、9.6.0 で公式 CLI のインストールと削除、`registry.py` の検査を確認した。実行環境の Unix ソケットと procfs の制約でノードの起動は完了せず、HTTP 経由の確認は CI のテストに含めている。
 
+### 公式 Kuromoji との比較
+
+配布版と同じバージョンの公式 ZIP を用意し、両方を一時ディレクトリに展開して照合する。以下は9系の例。
+
+```sh
+make coexist ES=9
+python3 tools/registry.py "$ES_HOME" \
+  "build/distributions/analysis-hayate-$(cat VERSION)-coexist-es9.zip" \
+  --kuromoji /tmp/analysis-kuromoji-9.6.0.zip
+```
+
+`RegistryTest.migration` では同じ設定のコンポーネント名を置換し、語・開始位置・終了位置・トークン位置・位置長を比較する。単独版でも期待値を確認する。比較対象は両エンジンで一致が期待できる例で、未知語を含む任意の日本語の一致は保証しない。CI では公式 ZIP の SHA-512 も固定する。
+
 ## GitHub Actions とタグ
 
 [ワークフロー](../.github/workflows/ci.yml) は main への push、プルリクエスト、手動実行、タグの push で起動する。8.19.27 と 9.6.0 のジョブでビルド、C との照合、結合試験、使い捨てノードでの HTTP 試験を行う。
@@ -76,7 +91,7 @@ python3 tools/smoke.py "$ES_HOME" "$ZIP"
 gh workflow run ci.yml --ref main -f tag=0.0.1
 ```
 
-指定したタグのソースを取得し、VERSION の一致と両系統の検査を確認してから ZIP 2個と SHA-512 2個を公開する。既存リリースでは不足分だけを追加し、同名ファイルの内容が違えば停止する。下書きの公開は GitHub 上で行う。main の push やその再実行だけではリリースしない。
+指定したタグのソースを取得し、VERSION の一致と両系統の検査を確認してから 単独版と併用版の ZIP および SHA-512 を公開する。0.0.1 は単独版だけを公開する。既存リリースでは不足分だけを追加し、同名ファイルの内容が違えば停止する。下書きの公開は GitHub 上で行う。main の push やその再実行だけではリリースしない。
 
 ### 新しいバージョン
 

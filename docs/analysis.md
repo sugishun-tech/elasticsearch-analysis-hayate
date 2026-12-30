@@ -1,20 +1,89 @@
 # 日本語フィールドの設定
 
-## どの語を索引に入れるか
+## Kuromoji から移行する
 
-`hayate_tokenizer` は原文から切り出した表層を返す。`hayate` アナライザーは同じトークナイザーに `hayate_baseform` と `hayate_key` をこの順で適用する。インデックス作成時と検索時で同じアナライザーを使うと、「東京で働いた」を「東京で働く」で検索できる。助詞を落とす場合は品詞フィルターを明示する。
+0.1.0 は解析コンポーネント名の `kuromoji` を `hayate` に置換して使う。辞書のファイル名・見出し語・インデックス名は置換対象外。次の3つは名前を変えずに使える。
 
-| コンポーネント | 役割 | 例 |
-|---|---|---|
-| `hayate` | 原形と検索キーで照合するアナライザー | Ｃ＋＋で働いた。 → c++ / で / 働く |
-| `hayate_tokenizer` | 分割、品詞推定、原文位置の記録 | 東京で働いた。 → 東京 / で / 働いた |
-| `hayate_baseform` | 辞書の原形へ置換 | 働いた → 働く |
-| `hayate_key` | ASCII の小文字化・半角化、半角カナの全角化、濁点合成 | Ｃ＋＋ → c++、ｱﾙﾊﾞｲﾄ → アルバイト |
-| `hayate_readingform` | 原文の読みへ置換。カナの読みはひらがなに統一 | 働いた → はたらいた |
-| `hayate_part_of_speech` | `stoptags` にある品詞大分類を除外 | 東京 / で / 働いた → 東京 / 働いた |
-| `hayate_stemmer` | 指定した長さ以上の全角カタカナ語から末尾の長音を1字除去 | コンピューター → コンピュータ |
+- `ja_stop` は日本語のストップワードを除く。
+- `hiragana_uppercase` は「ぁ」を「あ」に変換する。
+- `katakana_uppercase` は「ッ」を「ツ」に変換する。
 
-下の5行はトークンフィルター。原形・読み・品詞はトークナイザーで確定し、後続のフィルターでも原文の属性を参照する。読みが不明なら現在の語を残す。ローマ字への変換は行わない。`hayate_key` は URL のパスの英字も小文字化する。大文字小文字が必要な値は表層や keyword フィールドにも保持する。
+**旧インデックスを残して移行する場合** は公式 `analysis-kuromoji` を残し、Hayate の `-coexist-` 付き ZIP を全ノードに入れる。上の3つを公式側に任せるため、単独版と公式版の名前の衝突を避けられる。公式版を使わない環境では単独版を選ぶ。Hayate の2種類の ZIP は同時には入れられない。
+
+```http
+PUT /jobs-v2
+{
+  "settings": {
+    "analysis": {
+      "tokenizer": {
+        "ja": {
+          "type": "hayate_tokenizer",
+          "mode": "search",
+          "discard_compound_token": true,
+          "user_dictionary_rules": [
+            "東京大学,東京 大学,トウキョウ ダイガク,カスタム名詞"
+          ]
+        }
+      },
+      "filter": {
+        "latin": { "type": "hayate_readingform", "use_romaji": true }
+      },
+      "analyzer": {
+        "search_ja": {
+          "type": "custom",
+          "char_filter": ["hayate_iteration_mark"],
+          "tokenizer": "ja",
+          "filter": ["hayate_baseform", "hayate_part_of_speech", "cjk_width", "ja_stop", "hayate_stemmer", "lowercase"]
+        },
+        "romaji": { "type": "custom", "tokenizer": "ja", "filter": ["latin", "lowercase"] }
+      }
+    }
+  },
+  "mappings": {
+    "properties": { "title": { "type": "text", "analyzer": "search_ja" } }
+  }
+}
+
+POST /jobs-v2/_analyze
+{ "analyzer": "romaji", "text": "東京大学" }
+```
+
+最後の例は `tōkyō` と `daigaku` を返す。入力補完で使う `hayate_completion` は「東京」から「東京」と `toukyou` を同じ位置に出す。ローマ字の規則は用途によって異なる。
+
+## コンポーネントと既定値
+
+| 名前 | 動作・設定 |
+|---|---|
+| `hayate` | 幅正規化 → 分割 → 原形 → 品詞除外 → ストップワード除外 → 長音処理 → 小文字化。`mode`、ユーザー辞書、`stopwords` / `stopwords_path`、`stopwords_case` に対応。句読点と複合語の追加出力を抑える |
+| `hayate_tokenizer` | 表層、原形、読み、品詞、位置情報を生成。既定は `mode: search`、`discard_punctuation: true`、`discard_compound_token: false` |
+| `hayate_iteration_mark` | 文字フィルター。「時々いすゞ」→「時時いすず」。`normalize_kanji` と `normalize_kana` は既定で両方 true |
+| `hayate_baseform` | 活用語を原形に置換。「働いた」→「働く」 |
+| `hayate_part_of_speech` | `stoptags` / `stoptags_path` に指定した品詞を除外。省略時は Lucene の既定リスト。元の位置の間隔を維持 |
+| `hayate_readingform` | 既定はカタカナ。`use_romaji: true` でローマ字、独自設定 `use_hiragana: true` でひらがな。両方 true は不可 |
+| `hayate_stemmer` | カタカナ語末の長音を1字除去。`minimum_length` は既定4、下限1 |
+| `hayate_number` | 漢数字・全角数字・小数・桁区切りを正規化。「三万二千」→「32000」。小数点を残すには `discard_punctuation: false` を推奨。空白や位置の飛びを越えて結合しない |
+| `hayate_stop` / `ja_stop` | `stopwords` / `stopwords_path`、`ignore_case`（false）、`remove_trailing`（true）。`_japanese_` は既定語群、`_none_` は除外なし。末尾の入力途中の語は `remove_trailing: false` で保持 |
+| `hayate_completion` | アナライザーとトークンフィルターの両方に登録。`mode` は `index`（既定）と `query`。アナライザーは幅正規化・normal 分割・補完・小文字化を行う |
+| `hayate_key` | Hayate 独自。ASCII を半角小文字にし、半角カナの全角化と濁点合成を行う |
+
+### 分割モードと互換性の範囲
+
+- 通常は Hayate 0.5.0 が分割・タグ付けする。連続する既知名詞から IPADIC にある長い複合語を検出する。`normal` では「関西国際空港」を1語にまとめ、`search` では「関西」「国際」「空港」に加え、同じ開始位置に全体を長さ3の語として出す。`discard_compound_token: true` なら追加しない。`extended` では未知語をコードポイント単位に分割する。
+- `nbest_cost`（既定 −1）に正数を指定するか `nbest_examples`（例 `"/箱根山-箱根/"`）を指定すると、IPADIC のラティスコストが必要なため、分割から同梱の Lucene JapaneseTokenizer を使う。両方指定時はコストの大きい方を使う。この経路の追加辞書は Kuromoji CSV に限り、形態素属性も Lucene の形式になる。
+- Hayate の分割と JUMAN の品詞は Kuromoji と異なる。例として「働いた」は Hayate では1語、Kuromoji では「働い」「た」になる。原形が同じでも位置、読み、フレーズ検索結果が変わり得る。品詞は元の大分類・辞書指定のラベルに加え、細分類から `助詞-格助詞-一般` などの IPADIC 名を推定する。姓・名の区別などは復元できない。URL、C++、桁区切り数値などは Hayate の保護処理も適用される。
+- 既存の索引は自動で変換されない。新インデックスで代表的な文の `_analyze` と検索結果を比較し、再索引してからエイリアスを切り替える。
+
+### 辞書・設定ファイル
+
+`user_dictionary_rules` は1行1要素の配列。`user_dictionary` は UTF-8 ファイルの相対パス。両方同時には指定しない。`stopwords_path` と `stoptags_path` も同じく、各ノードの Elasticsearch 設定ディレクトリ配下に同じファイルを置く。例は `analysis/user.csv`。ファイルはファクトリー生成時に読み込む。空行と先頭が `#` のコメント行は無視する。
+
+- CSV は「表層,空白区切りの分割,空白区切りの読み,品詞」。分割を連結した表記と表層、分割数と読み数が一致する必要がある。重複はエラー。`lenient: true` なら先着を採用する。
+- 通常の Hayate 経路では単語のみ、または7列 TSV（表層、原形、品詞、読み、活用型、活用形、整数コスト）も使える。同じ見出しなら最低コスト、同額なら先着を採用する。コストの範囲は −1,000,000〜1,000,000。
+- 表層は空白なしの1〜128コードポイント。カナの幅と結合濁点をそろえ、左から最長一致で照合する。英数字の幅と大小は区別する。アナライザーが先に幅正規化する場合は辞書側も合わせる。バイナリの .hyd は読まない。
+
+### 0.0.1 から更新する場合
+
+以前の標準アナライザーに近い動作を維持するにはカスタムアナライザーに `hayate_tokenizer`（`discard_compound_token: true`）と `["hayate_baseform", "hayate_key"]` を指定する。以前の読みフィールドには `use_hiragana: true` を明示する。`discard_punctuation: false` では空白もトークンに含まれる。
 
 ## 分かち書きと属性の確認
 
@@ -100,16 +169,11 @@ GET /jobs-ja/_search
 { "query": { "multi_match": { "query": "求人検索エンジン", "fields": ["title^2", "title.kana"] } } }
 
 GET /jobs-ja/_search
-{ "query": { "term": { "title.kana": "きゅうじんけんさくえんじん" } } }
+{ "query": { "term": { "title.kana": "キュウジンケンサクエンジン" } } }
 ```
 
-最後の例は登録した語の読み1個を完全一致で引く。ひらがなの長い検索語を `match` で改めて解析すると、文脈によって別の分割になる場合がある。
+最後の例は登録した語の読み1個を完全一致で引く。カナの長い検索語を `match` で改めて解析すると、文脈によって別の分割になる場合がある。
 
-## オプションと制限
+## 長文の扱い
 
-- `hayate` と `hayate_tokenizer` は `discard_punctuation`（既定 `true`）と `user_dictionary_rules`（既定は空）に対応。句読点等の Unicode 句読記号だけから成るトークンを既定で除外する。絵文字、C++、URL、カンマ区切りの数値は残る。C 版の全表層を確認する場合は `discard_punctuation: false` を使う。
-- 辞書の1行は単語だけ、あるいは hayate の7列 TSV。列は表層、原形、品詞、読み、活用型、活用形、整数コストの順。JSON ではタブを `\t` と書く。単語だけなら名詞、原形はその単語、コスト0として扱う。表層は空白を含まない1〜128コードポイント、コストは −1,000,000〜1,000,000。カナは幅と結合濁点をそろえて照合し、英数字は大小と幅を区別する。左から最長一致、同じ見出しなら最低コスト、同額なら先着を採用。保護した URL などの内部は分割しない。
-- 辞書はインラインで指定する。Kuromoji の CSV 辞書やファイルパス指定、バイナリの .hyd 読み込み、解析モードの切替、N-best、複合語の同義語展開には非対応。形態素の分割規約と品詞は hayate に従う。
-- `hayate_part_of_speech` の `stoptags` が未指定または空なら「助詞」「助動詞」「特殊」を除外する。除外した語の位置の間隔は保つ。`hayate_stemmer` の `minimum_length` は既定4、最小2。半角カナには先に `hayate_key` を適用する。
-- モデルは最初の解析時に読み込み、プラグインのクラスローダー内で共有する。辞書は各設定に属し、解析中のバッファはスレッド間で共有しない。空白で区切った部分ごとに文脈を判定する。空白を含まない連続部分が262,144 UTF-16単位を超えるとエラーになる。長文は文や段落ごとに分割する。極端に長い単一トークンには Lucene の長さ制限も適用される。
-- 既存の索引にプラグインを導入しても、過去の文書の解析結果は変わらない。辞書や索引時の解析方法を変える場合は新しいインデックスに再索引して検索結果を確認する。
+モデルは最初の解析時に読み込み、プラグインのクラスローダー内で共有する。辞書は各設定に属し、解析中のバッファはスレッド間で共有しない。空白で区切った部分ごとに文脈を判定する。空白を含まない連続部分が262,144 UTF-16単位を超えるとエラーになる。長文は文や段落ごとに分割する。極端に長い単一トークンには Lucene の長さ制限も適用される。

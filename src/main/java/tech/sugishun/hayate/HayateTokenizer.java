@@ -2,16 +2,22 @@ package tech.sugishun.hayate;
 
 import java.io.IOException;
 import org.apache.lucene.analysis.Tokenizer;
+import org.apache.lucene.analysis.ja.JapaneseTokenizer.Mode;
 import org.apache.lucene.analysis.tokenattributes.CharTermAttribute;
 import org.apache.lucene.analysis.tokenattributes.OffsetAttribute;
 import org.apache.lucene.analysis.tokenattributes.PositionIncrementAttribute;
+import org.apache.lucene.analysis.tokenattributes.PositionLengthAttribute;
 import org.apache.lucene.analysis.tokenattributes.TypeAttribute;
 
 /** Stream one whitespace-delimited context at a time, even across Reader buffer boundaries. */
 final class HayateTokenizer extends Tokenizer {
     static final int MAX_RUN = 262144;
     private final UserDictionary dictionary;
-    private final boolean discardPunctuation;
+    private final boolean discardPunctuation, discardCompound;
+    private final Mode mode;
+    private final PositionLengthAttribute span = addAttribute(PositionLengthAttribute.class);
+    private Compounds compounds;
+    private int compoundLength, compoundEnd, unknownOffset;
     private final CharTermAttribute term = addAttribute(CharTermAttribute.class);
     private final OffsetAttribute offset = addAttribute(OffsetAttribute.class);
     private final TypeAttribute type = addAttribute(TypeAttribute.class);
@@ -22,6 +28,12 @@ final class HayateTokenizer extends Tokenizer {
     private Engine.Token[] tokens;
 
     HayateTokenizer(UserDictionary dictionary, boolean discardPunctuation) {
+        this(dictionary, discardPunctuation, Mode.SEARCH, true);
+    }
+
+    HayateTokenizer(UserDictionary dictionary, boolean discardPunctuation, Mode mode, boolean discardCompound) {
+        this.mode = mode;
+        this.discardCompound = discardCompound;
         this.dictionary = dictionary;
         this.discardPunctuation = discardPunctuation;
         addAttributeImpl(morphology);
@@ -31,6 +43,7 @@ final class HayateTokenizer extends Tokenizer {
     public void reset() throws IOException {
         super.reset();
         cursor = limit = consumed = base = next = 0;
+        compoundLength = compoundEnd = unknownOffset = 0;
         tokens = null;
     }
 
@@ -47,9 +60,11 @@ final class HayateTokenizer extends Tokenizer {
 
     private boolean readRun() throws IOException {
         int c;
-        do { c = read(); } while (c >= 0 && Engine.white(c));
+        do { c = read(); } while (discardPunctuation && c >= 0 && Engine.white(c));
         if (c < 0) return false;
         base = consumed - 1;
+        boolean whitespace = Engine.white(c);
+        int first = c;
         StringBuilder text = new StringBuilder();
         do {
             if (text.length() == MAX_RUN) {
@@ -58,17 +73,32 @@ final class HayateTokenizer extends Tokenizer {
             }
             text.append((char) c);
             c = read();
-        } while (c >= 0 && !Engine.white(c));
-        tokens = Engine.INSTANCE.analyze(text.toString(), dictionary);
-        next = 0;
+        } while (c >= 0 && (whitespace ? c == first && text.length() < 1024 : !Engine.white(c)));
+        if (c >= 0) {
+            // The delimiter may itself be a token when discard_punctuation=false.
+            cursor--;
+            consumed--;
+        }
+        if (whitespace) {
+            String spaces = text.toString();
+            var tag = new Tags.Tag(spaces, "特殊", "*", "*", "*", false, "空白");
+            tokens = new Engine.Token[] {new Engine.Token(spaces, 0, spaces.length(), tag)};
+        } else {
+            tokens = Engine.INSTANCE.analyze(text.toString(), dictionary);
+        }
+        next = compoundEnd = 0;
         return true;
     }
 
-    // Keep symbols, emoji and mixed tokens like C++, URLs, 1,500 and #tags.
+    // Follow the Japanese tokenizer's BMP symbol classes while retaining mixed
+    // tokens such as C++, URLs, 1,500 and #tags, and supplementary emoji.
     private static boolean punctuation(String s) {
         for (int i = 0; i < s.length();) {
             int c = s.codePointAt(i);
+            if (Character.isSupplementaryCodePoint(c)) return false;
             switch (Character.getType(c)) {
+                case Character.CONTROL, Character.FORMAT, Character.MATH_SYMBOL,
+                     Character.CURRENCY_SYMBOL, Character.MODIFIER_SYMBOL, Character.OTHER_SYMBOL -> i++;
                 case Character.CONNECTOR_PUNCTUATION, Character.DASH_PUNCTUATION,
                      Character.START_PUNCTUATION, Character.END_PUNCTUATION,
                      Character.INITIAL_QUOTE_PUNCTUATION, Character.FINAL_QUOTE_PUNCTUATION,
@@ -82,17 +112,56 @@ final class HayateTokenizer extends Tokenizer {
     @Override
     public boolean incrementToken() throws IOException {
         while (true) {
+            if (compoundLength != 0) {
+                int length = compoundLength;
+                compoundLength = 0;
+                return emit(Compounds.join(tokens, next - 1, length), 0, length);
+            }
             if ((tokens == null || next == tokens.length) && !readRun()) return false;
-            Engine.Token item = tokens[next++];
+            Engine.Token item = tokens[next];
+            if (mode == Mode.EXTENDED && item.tag().unknown()) {
+                String text = item.surface();
+                int end = text.offsetByCodePoints(unknownOffset, 1);
+                String part = text.substring(unknownOffset, end);
+                var tag = new Tags.Tag(part, "名詞", Kana.reading(part), "*", "*", true);
+                item = new Engine.Token(part, item.start() + unknownOffset, item.start() + end, tag);
+                unknownOffset = end;
+                if (end == text.length()) {
+                    next++;
+                    unknownOffset = 0;
+                }
+            } else {
+                if ((mode == Mode.NORMAL || !discardCompound) && next >= compoundEnd &&
+                        next + 1 < tokens.length && item.tag().pos().equals("名詞") &&
+                        tokens[next + 1].tag().pos().equals("名詞") && !item.tag().unknown()) {
+                    if (compounds == null) compounds = new Compounds();
+                    int length = compounds.length(tokens, next, dictionary);
+                    if (length > 1) {
+                        compoundEnd = next + length;
+                        if (mode == Mode.NORMAL) {
+                            item = Compounds.join(tokens, next, length);
+                            next += length - 1;
+                        } else {
+                            compoundLength = length;
+                        }
+                    }
+                }
+                next++;
+            }
             if (discardPunctuation && punctuation(item.surface())) continue;
-            clearAttributes();
-            term.append(item.surface());
-            type.setType(item.tag().pos());
-            position.setPositionIncrement(1);
-            offset.setOffset(correctOffset(base + item.start()), correctOffset(base + item.end()));
-            morphology.setTag(item.tag());
-            return true;
+            return emit(item, 1, 1);
         }
+    }
+
+    private boolean emit(Engine.Token item, int increment, int length) {
+        clearAttributes();
+        term.append(item.surface());
+        type.setType(item.tag().pos());
+        position.setPositionIncrement(increment);
+        span.setPositionLength(length);
+        offset.setOffset(correctOffset(base + item.start()), correctOffset(base + item.end()));
+        morphology.setTag(item.tag());
+        return true;
     }
 
     @Override

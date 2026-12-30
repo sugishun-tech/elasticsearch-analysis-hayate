@@ -14,5 +14,8 @@ Leads Corpus (KWDLC). The corpus and the training sentences are not included.
 https://github.com/ku-nlp/KWDLC/tree/c6ae49d29eca4e1134c6676d682adf5ed6a25f5a
 https://github.com/sugishun-tech/hayate/blob/0.5.0/NOTICE.md
 
-Elasticsearch and Apache Lucene are compile-time and host dependencies.
-Their libraries are not bundled with the plugin.
+The ZIP includes an unmodified Apache Lucene analysis-kuromoji JAR for
+Japanese filters, dictionary lookups and optional N-best tokenization.
+See META-INF/LICENSE.txt and META-INF/NOTICE.txt in that JAR, including
+the terms for the IPADIC dictionary. https://lucene.apache.org/
+Elasticsearch, Lucene core and analysis-common are provided by the host.

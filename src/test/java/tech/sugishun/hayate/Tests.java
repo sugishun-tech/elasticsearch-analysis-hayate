@@ -10,6 +10,7 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.Executors;
 import org.apache.lucene.analysis.Analyzer;
 import org.apache.lucene.analysis.TokenStream;
+import org.apache.lucene.analysis.ja.JapaneseReadingFormFilter;
 import org.apache.lucene.analysis.charfilter.MappingCharFilter;
 import org.apache.lucene.analysis.charfilter.NormalizeCharMap;
 import org.apache.lucene.analysis.core.KeywordTokenizer;
@@ -28,7 +29,17 @@ public final class Tests {
     private static final String JOB = "求人検索エンジン";
     private static final String RULE = JOB + "\t求人検索\t名詞\tキュウジンケンサクエンジン\t*\t*\t-5";
     private record Settings(boolean discardPunctuation, List<String> userDictionaryRules,
-                            String dictionaryFile, String unsupportedMode) implements HayateSettings {}
+                            String dictionaryFile, String mode, boolean discardCompound,
+                            int nbestCost, String nbestExamples) implements HayateSettings {
+        Settings(boolean punctuation, List<String> rules, String file, String mode) {
+            this(punctuation, rules, file, mode, false, -1, "");
+        }
+        @Override public boolean lenient() { return false; }
+        @Override public List<String> stopwords() { return List.of(); }
+        @Override public String stopwordsValue() { return ""; }
+        @Override public String stopwordsPath() { return ""; }
+        @Override public boolean stopwordsCase() { return false; }
+    }
     private static final Settings DEFAULT = new Settings(true, List.of(), "", "");
 
     private static void eq(Object actual, Object expected) {
@@ -84,6 +95,9 @@ public final class Tests {
         eq(terms(t, 3), List.of("東京", "。"));
         t.setReader(new StringReader(""));
         eq(terms(t, 0), List.of());
+        t.setReader(new StringReader("東京  大阪。"));
+        eq(terms(t, 7), List.of("東京", "  ", "大阪", "。"));
+        t = new HayateTokenizer(UserDictionary.EMPTY, true);
         String text = " ".repeat(4095) + "𠮷 ﾊﾟﾝ 🐕  ";
         t.setReader(new StringReader(text));
         var unicode = collect(t, text.length());
@@ -116,8 +130,8 @@ public final class Tests {
         eq(stopped.get(1).term(), "働く");
         eq(stopped.get(1).step(), 2);
         eq(stopped.get(1).tag().reading(), "はたらいた");
-        eq(terms(Filters.reading(tokenizer("働いた")), 3), List.of("はたらいた"));
-        eq(terms(Filters.reading(tokenizer("🐕")), 2), List.of("🐕"));
+        eq(terms(new JapaneseReadingFormFilter(tokenizer("働いた")), 3), List.of("ハタライタ"));
+        eq(terms(new JapaneseReadingFormFilter(tokenizer("🐕")), 2), List.of("🐕"));
         eq(terms(Filters.key(tokenizer("Ｃ＋＋ ｱﾙﾊﾞｲﾄ")), 10), List.of("c++", "アルバイト"));
         var kw = new KeywordTokenizer();
         kw.setReader(new StringReader("コンピューター"));
@@ -125,7 +139,7 @@ public final class Tests {
         kw.setReader(new StringReader("コーヒー"));
         eq(terms(Filters.stem(kw, 5), 4), List.of("コーヒー"));
         kw.setReader(new StringReader("abc"));
-        eq(terms(Filters.reading(Filters.baseForm(kw)), 3), List.of("abc"));
+        eq(terms(new JapaneseReadingFormFilter(Filters.baseForm(kw)), 3), List.of("abc"));
         var marked = new SetKeywordMarkerFilter(tokenizer("働いた"), new CharArraySet(List.of("働いた"), false));
         eq(terms(Filters.baseForm(marked), 3), List.of("働いた"));
         try (var s = tokenizer("東京で働いた")) {
@@ -145,7 +159,7 @@ public final class Tests {
         var factory = new HayateTokenizerFactory(custom);
         var t = factory.create();
         t.setReader(new StringReader(JOB));
-        eq(terms(Filters.reading(t), JOB.length()), List.of("きゅうじんけんさくえんじん"));
+        eq(terms(new JapaneseReadingFormFilter(t), JOB.length()), List.of("キュウジンケンサクエンジン"));
         t.setReader(new StringReader(JOB));
         eq(terms(Filters.baseForm(t), JOB.length()), List.of("求人検索"));
         String url = "https://example.org/path";
@@ -156,8 +170,37 @@ public final class Tests {
         invalid(() -> new UserDictionary(List.of("a\tb")));
         invalid(() -> new UserDictionary(List.of(RULE + "000000")));
         invalid(() -> new HayateTokenizerFactory(new Settings(true, List.of(), "file", "")));
-        invalid(() -> new HayateAnalyzerFactory(new Settings(true, List.of(), "", "search")));
-        invalid(() -> new StemmerFactory(() -> 1));
+        invalid(() -> new HayateAnalyzerFactory(new Settings(true, List.of(), "", "typo")));
+        invalid(() -> new StemmerFactory(() -> 0));
+    }
+
+    private static List<String> analyze(Settings settings, String text) throws Exception {
+        var source = new HayateTokenizerFactory(settings).create();
+        source.setReader(new StringReader(text));
+        return terms(source, text.length());
+    }
+
+    private static void migration() throws Exception {
+        String airport = "関西国際空港";
+        eq(analyze(DEFAULT, airport), List.of("関西", airport, "国際", "空港"));
+        eq(analyze(new Settings(true, List.of(), "", "NORMAL"), airport), List.of(airport));
+        eq(analyze(new Settings(true, List.of(), "", "search", true, -1, ""), airport),
+            List.of("関西", "国際", "空港"));
+        eq(analyze(new Settings(true, List.of(), "", "extended"), "ABCXYZ"),
+            List.of("A", "B", "C", "X", "Y", "Z"));
+        eq(analyze(new Settings(true, List.of(airport + ",関西 国際空港,カンサイ コクサイクウコウ,名詞"),
+            "", "normal"), airport), List.of("関西", "国際空港"));
+        eq(analyze(new Settings(true, List.of(), "", "normal", false, -1, "/箱根山-箱根/"), "箱根山"),
+            List.of("箱根", "箱根山", "山"));
+        invalid(() -> new HayateTokenizerFactory(new Settings(true, List.of(), "", "", false, -1, "bad")));
+        invalid(() -> new HayateTokenizerFactory(new Settings(true, List.of(), "../dict", "")));
+        invalid(() -> new HayateTokenizerFactory(new Settings(true, List.of("東京"), "dict", "")));
+        invalid(() -> new CompletionFilterFactory(() -> "search"));
+        try (Analyzer a = new CompletionAnalyzerFactory(DEFAULT).create()) {
+            eq(terms(a.tokenStream("f", "東京"), 2), List.of("東京", "toukyou"));
+        }
+        eq(terms(new JapaneseReadingFormFilter(tokenizer("東京"), true), 2), List.of("tōkyō"));
+        eq(terms(Filters.hiragana(new JapaneseReadingFormFilter(tokenizer("東京"))), 2), List.of("とうきょう"));
     }
 
     private static void reuse() throws Exception {
@@ -167,7 +210,7 @@ public final class Tests {
             try {
                 List<Callable<Boolean>> jobs = new ArrayList<>();
                 for (int i = 0; i < 72; i++) jobs.add(() -> {
-                    eq(terms(a.tokenStream("body", "東京で働いた。"), 7), List.of("東京", "で", "働く"));
+                    eq(terms(a.tokenStream("body", "東京で働いた。"), 7), List.of("東京", "働く"));
                     eq(terms(a.tokenStream("body", "Ｃ＋＋"), 3), List.of("c++"));
                     eq(terms(a.tokenStream("body", ""), 0), List.of());
                     return true;
@@ -180,7 +223,7 @@ public final class Tests {
     }
 
     public static void main(String[] names) throws Exception {
-        eq(names.length, 7);
+        if (names.length != 15 && names.length != 12) throw new AssertionError(names.length);
         for (String entry : names) {
             String[] parts = entry.split("=");
             Class<?> impl = Class.forName(parts[2]);
@@ -191,6 +234,11 @@ public final class Tests {
         filters();
         user();
         reuse();
+        PosTagsTests.run();
+        DictionaryTests.run();
+        StopTests.run();
+        NumberTests.run();
+        migration();
         System.out.println("Lucene OK: factories, morphology, UTF-16, punctuation, filters, rules, reuse and concurrency");
     }
 }

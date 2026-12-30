@@ -1,15 +1,25 @@
 {
   "org.elasticsearch.plugin.analysis.AnalyzerFactory": {
-    "hayate": "tech.sugishun.hayate.HayateAnalyzerFactory"
+    "hayate": "tech.sugishun.hayate.HayateAnalyzerFactory",
+    "hayate_completion": "tech.sugishun.hayate.CompletionAnalyzerFactory"
   },
-  "org.elasticsearch.plugin.analysis.TokenizerFactory": {
-    "hayate_tokenizer": "tech.sugishun.hayate.HayateTokenizerFactory"
+  "org.elasticsearch.plugin.analysis.CharFilterFactory": {
+    "hayate_iteration_mark": "tech.sugishun.hayate.IterationMarkFactory"
   },
   "org.elasticsearch.plugin.analysis.TokenFilterFactory": {
     "hayate_baseform": "tech.sugishun.hayate.BaseFormFactory",
+    "hayate_completion": "tech.sugishun.hayate.CompletionFilterFactory",
     "hayate_key": "tech.sugishun.hayate.KeyFactory",
+    "hayate_number": "tech.sugishun.hayate.NumberFactory",
     "hayate_part_of_speech": "tech.sugishun.hayate.PartOfSpeechFactory",
     "hayate_readingform": "tech.sugishun.hayate.ReadingFormFactory",
-    "hayate_stemmer": "tech.sugishun.hayate.StemmerFactory"
+    "hayate_stemmer": "tech.sugishun.hayate.StemmerFactory",
+    "hayate_stop": "tech.sugishun.hayate.StopFactory",
+    "hiragana_uppercase": "tech.sugishun.hayate.HiraganaUppercaseFactory",
+    "ja_stop": "tech.sugishun.hayate.JaStopFactory",
+    "katakana_uppercase": "tech.sugishun.hayate.KatakanaUppercaseFactory"
+  },
+  "org.elasticsearch.plugin.analysis.TokenizerFactory": {
+    "hayate_tokenizer": "tech.sugishun.hayate.HayateTokenizerFactory"
   }
 }

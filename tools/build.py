@@ -35,6 +35,7 @@ def dependencies(es, lucene, offline):
         ("org/elasticsearch/plugin", "elasticsearch-plugin-analysis-api", es),
         ("org/apache/lucene", "lucene-core", lucene),
         ("org/apache/lucene", "lucene-analysis-common", lucene),
+        ("org/apache/lucene", "lucene-analysis-kuromoji", lucene),
     ]:
         filename = f"{artifact}-{version}.jar"
         dest = BUILD / "deps" / filename
@@ -91,10 +92,20 @@ def build(major, args):
     descriptor = "stable-plugin-descriptor.properties"
     template = (SRC / descriptor).read_text()
     named = (SRC / "named_components.json").read_bytes()
+    if args.coexist:
+        # These three unprefixed names are already registered by analysis-kuromoji.
+        components = json.loads(named)
+        filters = components["org.elasticsearch.plugin.analysis.TokenFilterFactory"]
+        for alias in ("ja_stop", "hiragana_uppercase", "katakana_uppercase"):
+            del filters[alias]
+        named = json.dumps(components, sort_keys=True).encode()
+        dest = dest.with_name(dest.name.replace("-es", "-coexist-es"))
     with ZipFile(dest, "w") as z:
         put(z, descriptor, template.format(version=VERSION, java=java, es=es).encode("ascii"))
         put(z, "named_components.json", named)
         put(z, jar.name, jar.read_bytes(), ZIP_STORED)
+        module = BUILD / "deps" / f"lucene-analysis-kuromoji-{lucene}.jar"
+        put(z, module.name, module.read_bytes(), ZIP_STORED)
         for f in ["LICENSE", "NOTICE.txt", "licenses/HAYATE-LICENSE", "licenses/JUMAN-COPYING"]:
             put(z, f, (ROOT / f).read_bytes())
     checksum = hashlib.sha512(dest.read_bytes()).hexdigest()
@@ -120,6 +131,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--es", choices=TARGETS, help="one major only (default: both)")
     p.add_argument("--test", action="store_true", help="run Java tests against the packaged JAR")
+    p.add_argument("--coexist", action="store_true", help="leave shared filter names to analysis-kuromoji")
     p.add_argument("--offline", action="store_true", help="use verified local build/deps only")
     p.add_argument("--hayate", type=Path, help="built hayate 0.5.0 checkout for C parity")
     p.add_argument("--corpus", type=Path, help="optional alternate input file for --hayate")

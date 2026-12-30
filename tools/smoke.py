@@ -113,8 +113,19 @@ def exercise(base):
     require(terms == ["c++", "アルバイト"] and offsets == [(0, 3), (4, 10)], f"Key filter: {terms}, {offsets}")
     tokenizer = {"type": TOKENIZER, "user_dictionary_rules": [RULE]}
     terms, offsets = analyze("求人検索エンジン", tokenizer=tokenizer, filter=["hayate_readingform"])
-    require(terms == ["きゅうじんけんさくえんじん"] and offsets == [(0, 8)], f"User rule: {terms}, {offsets}")
+    require(terms == ["キュウジンケンサクエンジン"] and offsets == [(0, 8)], f"User rule: {terms}, {offsets}")
 
+    terms, offsets = analyze("東京大学", tokenizer={"type": TOKENIZER, "user_dictionary": "hayate.csv"},
+                             filter=[{"type": "hayate_readingform", "use_romaji": True}])
+    require(terms == ["tōkyō", "daigaku"] and offsets == [(0, 2), (2, 4)], f"CSV: {terms}, {offsets}")
+    terms, _ = analyze("東京の大学", tokenizer=TOKENIZER, filter=["ja_stop"])
+    require(terms == ["東京", "大学"], f"Stop: {terms}")
+    terms, _ = analyze("三万二千円", tokenizer=TOKENIZER, filter=["hayate_number"])
+    require(terms == ["32000", "円"], f"Number: {terms}")
+    terms, _ = analyze("時々いすゞ", tokenizer="keyword", char_filter=["hayate_iteration_mark"])
+    require(terms == ["時時いすず"], f"Iteration marks: {terms}")
+    terms, _ = analyze("東京", analyzer="hayate_completion")
+    require(terms == ["東京", "toukyou"], f"Completion: {terms}")
     terms, _ = analyze("コンピューター", tokenizer=TOKENIZER, filter=["hayate_stemmer"])
     require(terms == ["コンピュータ"], f"Stemmer: {terms}")
     detail = request(base, "/_analyze", {"text": "東京で働いた。", "explain": True, "tokenizer": TOKENIZER})
@@ -149,6 +160,7 @@ def stop(process):
 
 def run(home, archive, work):
     config = shutil.copytree(home / "config", work / "config")
+    (config / "hayate.csv").write_text("東京大学,東京 大学,トウキョウ ダイガク,カスタム名詞\n", encoding="utf-8")
     logs = work / "logs"
     logs.mkdir()
     env = {key: value for key, value in os.environ.items() if not key.startswith(("ES_", "CLI_JAVA_OPTS"))}

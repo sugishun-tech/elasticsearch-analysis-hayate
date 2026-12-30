@@ -8,9 +8,15 @@ import java.util.Arrays;
 /** Decoder for hayate 0.5.0 HTAG0001. All per-sentence state is local to tag(). */
 final class Tags {
     record Tag(String lemma, String pos, String reading, String inflectionType,
-               String inflectionForm, boolean unknown) {}
+               String inflectionForm, boolean unknown, String subcategory) {
+        // A user dictionary supplies a single (possibly already detailed) POS label.
+        Tag(String lemma, String pos, String reading, String inflectionType,
+            String inflectionForm, boolean unknown) {
+            this(lemma, pos, reading, inflectionType, inflectionForm, unknown, "*");
+        }
+    }
 
-    private record Grammar(String pos, String type, String form) {}
+    private record Grammar(String pos, String subcategory, String type, String form) {}
 
     private static final int HEADER = 40;
     private static final int DIRECT_SIZE = 1 << 16;
@@ -57,7 +63,8 @@ final class Tags {
         grammar = new Grammar[groupCount];
         for (int i = 0; i < groupCount; i++) {
             int g = groups + 8 * i;
-            grammar[i] = new Grammar(string(table[g]), string(table[g + 2]), string(table[g + 3]));
+            grammar[i] = new Grammar(string(table[g]), string(table[g + 1]),
+                                     string(table[g + 2]), string(table[g + 3]));
         }
         common = new Tag[Math.min(8192, firstCold)];
         for (int id = 3; id < common.length; id++) {
@@ -152,7 +159,7 @@ final class Tags {
         Grammar g = grammar[table[entry + 1]];
         String lemma = string(table[entry + 3]);
         String reading = table[entry + 4] == table[entry + 3] ? lemma : string(table[entry + 4]);
-        return new Tag(lemma, g.pos(), reading, g.type(), g.form(), false);
+        return new Tag(lemma, g.pos(), reading, g.type(), g.form(), false, g.subcategory());
     }
 
     // Context columns 0..7 use the resolved previous tag and the next prior.
@@ -204,11 +211,13 @@ final class Tags {
             previous = id;
             if (id < 3) {
                 Grammar g = grammar[group(id)];
-                result[i] = new Tag(surfaces[i], g.pos(), Kana.reading(surfaces[i]), g.type(), g.form(), true);
+                result[i] = new Tag(surfaces[i], g.pos(), Kana.reading(surfaces[i]), g.type(), g.form(),
+                                    true, g.subcategory());
             } else {
                 Tag tag = id < common.length ? common[id] : decode(id);
                 result[i] = tag.lemma().equals("*")
-                    ? new Tag(surfaces[i], tag.pos(), tag.reading(), tag.inflectionType(), tag.inflectionForm(), false)
+                    ? new Tag(surfaces[i], tag.pos(), tag.reading(), tag.inflectionType(), tag.inflectionForm(),
+                              false, tag.subcategory())
                     : tag;
             }
         }

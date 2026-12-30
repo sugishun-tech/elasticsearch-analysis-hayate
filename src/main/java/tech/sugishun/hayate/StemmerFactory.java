@@ -20,7 +20,7 @@ public final class StemmerFactory implements TokenFilterFactory {
     @Inject
     public StemmerFactory(Settings settings) {
         minimumLength = settings.minimumLength();
-        if (minimumLength < 2) throw new IllegalArgumentException("minimum_length must be at least 2");
+        if (minimumLength < 1) throw new IllegalArgumentException("minimum_length must be at least 1");
     }
 
     @Override public TokenStream create(TokenStream input) { return Filters.stem(input, minimumLength); }
