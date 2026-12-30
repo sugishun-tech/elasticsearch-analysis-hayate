@@ -5,9 +5,6 @@ import java.util.Set;
 import org.apache.lucene.analysis.FilteringTokenFilter;
 import org.apache.lucene.analysis.TokenFilter;
 import org.apache.lucene.analysis.TokenStream;
-import org.apache.lucene.analysis.ja.JapaneseBaseFormFilter;
-import org.apache.lucene.analysis.ja.JapaneseKatakanaStemFilter;
-import org.apache.lucene.analysis.ja.JapanesePartOfSpeechStopFilter;
 import org.apache.lucene.analysis.tokenattributes.CharTermAttribute;
 import org.apache.lucene.analysis.tokenattributes.KeywordAttribute;
 
@@ -40,7 +37,7 @@ final class Filters {
 
     static TokenStream baseForm(TokenStream input) {
         Morphology attr = input.getAttribute(Morphology.class);
-        if (attr == null) return new JapaneseBaseFormFilter(input);
+        if (attr == null) return input;
         return new Rewrite(input) {
             @Override String replacement() {
                 Tags.Tag tag = attr.tag();
@@ -63,7 +60,7 @@ final class Filters {
 
     static TokenStream stop(TokenStream input, Set<String> stopTags) {
         Morphology attr = input.getAttribute(Morphology.class);
-        if (attr == null) return new JapanesePartOfSpeechStopFilter(input, stopTags);
+        if (attr == null || stopTags.isEmpty()) return input;
         return new FilteringTokenFilter(input) {
             @Override protected boolean accept() {
                 return attr.tag() == null || !PosTags.matches(attr.tag(), stopTags);
@@ -72,6 +69,25 @@ final class Filters {
     }
 
     static TokenStream stem(TokenStream input, int minimumLength) {
-        return new JapaneseKatakanaStemFilter(input, minimumLength);
+        return new TokenFilter(input) {
+            private final CharTermAttribute term = addAttribute(CharTermAttribute.class);
+            private final KeywordAttribute keyword = addAttribute(KeywordAttribute.class);
+
+            @Override
+            public boolean incrementToken() throws IOException {
+                if (!input.incrementToken()) return false;
+                int length = term.length();
+                if (length < minimumLength || keyword.isKeyword() || term.charAt(length - 1) != 'ー')
+                    return true;
+                // The width filter, when present, has already composed half-width kana.
+                // Only the Katakana block qualifies. Preserve mixed terms and their offsets.
+                for (int i = length - 2; i >= 0; i--) {
+                    char c = term.charAt(i);
+                    if (c < '\u30A0' || c > '\u30FF') return true;
+                }
+                term.setLength(length - 1);
+                return true;
+            }
+        };
     }
 }

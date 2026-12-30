@@ -2,7 +2,7 @@ package tech.sugishun.hayate;
 
 import java.io.IOException;
 import org.apache.lucene.analysis.Tokenizer;
-import org.apache.lucene.analysis.ja.JapaneseTokenizer.Mode;
+import java.util.List;
 import org.apache.lucene.analysis.tokenattributes.CharTermAttribute;
 import org.apache.lucene.analysis.tokenattributes.OffsetAttribute;
 import org.apache.lucene.analysis.tokenattributes.PositionIncrementAttribute;
@@ -16,7 +16,9 @@ final class HayateTokenizer extends Tokenizer {
     private final boolean discardPunctuation, discardCompound;
     private final Mode mode;
     private final PositionLengthAttribute span = addAttribute(PositionLengthAttribute.class);
-    private Compounds compounds;
+    enum Mode { NORMAL, SEARCH, EXTENDED }
+    private final NBest nbest;
+    private List<NBest.Step> graph;
     private int compoundLength, compoundEnd, unknownOffset;
     private final CharTermAttribute term = addAttribute(CharTermAttribute.class);
     private final OffsetAttribute offset = addAttribute(OffsetAttribute.class);
@@ -28,10 +30,11 @@ final class HayateTokenizer extends Tokenizer {
     private Engine.Token[] tokens;
 
     HayateTokenizer(UserDictionary dictionary, boolean discardPunctuation) {
-        this(dictionary, discardPunctuation, Mode.SEARCH, true);
+        this(dictionary, discardPunctuation, Mode.SEARCH, true, null);
     }
 
-    HayateTokenizer(UserDictionary dictionary, boolean discardPunctuation, Mode mode, boolean discardCompound) {
+    HayateTokenizer(UserDictionary dictionary, boolean discardPunctuation, Mode mode, boolean discardCompound, NBest nbest) {
+        this.nbest = nbest;
         this.mode = mode;
         this.discardCompound = discardCompound;
         this.dictionary = dictionary;
@@ -45,6 +48,7 @@ final class HayateTokenizer extends Tokenizer {
         cursor = limit = consumed = base = next = 0;
         compoundLength = compoundEnd = unknownOffset = 0;
         tokens = null;
+        graph = null;
     }
 
     private int read() throws IOException {
@@ -83,6 +87,8 @@ final class HayateTokenizer extends Tokenizer {
             String spaces = text.toString();
             var tag = new Tags.Tag(spaces, "特殊", "*", "*", "*", false, "空白");
             tokens = new Engine.Token[] {new Engine.Token(spaces, 0, spaces.length(), tag)};
+        } else if (nbest != null) {
+            graph = nbest.analyze(text.toString());
         } else {
             tokens = Engine.INSTANCE.analyze(text.toString(), dictionary);
         }
@@ -117,7 +123,16 @@ final class HayateTokenizer extends Tokenizer {
                 compoundLength = 0;
                 return emit(Compounds.join(tokens, next - 1, length), 0, length);
             }
-            if ((tokens == null || next == tokens.length) && !readRun()) return false;
+            if (graph == null && (tokens == null || next == tokens.length) && !readRun()) return false;
+            if (graph != null) {
+                NBest.Step step = graph.get(next++);
+                if (next == graph.size()) {
+                    graph = null;
+                    tokens = null;
+                }
+                if (discardPunctuation && punctuation(step.token().surface())) continue;
+                return emit(step.token(), step.increment(), step.length());
+            }
             Engine.Token item = tokens[next];
             if (mode == Mode.EXTENDED && item.tag().unknown()) {
                 String text = item.surface();
@@ -134,8 +149,7 @@ final class HayateTokenizer extends Tokenizer {
                 if ((mode == Mode.NORMAL || !discardCompound) && next >= compoundEnd &&
                         next + 1 < tokens.length && item.tag().pos().equals("名詞") &&
                         tokens[next + 1].tag().pos().equals("名詞") && !item.tag().unknown()) {
-                    if (compounds == null) compounds = new Compounds();
-                    int length = compounds.length(tokens, next, dictionary);
+                    int length = Compounds.length(tokens, next, dictionary);
                     if (length > 1) {
                         compoundEnd = next + length;
                         if (mode == Mode.NORMAL) {
@@ -174,6 +188,7 @@ final class HayateTokenizer extends Tokenizer {
     @Override
     public void close() throws IOException {
         tokens = null;
+        graph = null;
         super.close();
     }
 }

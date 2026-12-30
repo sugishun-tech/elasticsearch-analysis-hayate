@@ -6,7 +6,6 @@ import org.apache.lucene.analysis.CharArraySet;
 import org.apache.lucene.analysis.StopFilter;
 import org.apache.lucene.analysis.TokenFilter;
 import org.apache.lucene.analysis.TokenStream;
-import org.apache.lucene.analysis.ja.JapaneseAnalyzer;
 import org.apache.lucene.analysis.tokenattributes.CharTermAttribute;
 import org.apache.lucene.analysis.tokenattributes.KeywordAttribute;
 import org.apache.lucene.analysis.tokenattributes.OffsetAttribute;
@@ -21,6 +20,23 @@ import org.elasticsearch.plugin.settings.StringSetting;
 
 @NamedComponent("hayate_stop")
 public final class StopFactory implements TokenFilterFactory {
+    // Hayate's own search vocabulary. The analyzer sees base forms, whereas
+    // standalone use of the filter can see inflected surface forms as well.
+    private static final CharArraySet JAPANESE = CharArraySet.unmodifiableSet(new CharArraySet(List.of(
+        // Particles and sentence endings
+        "が", "を", "に", "へ", "と", "から", "より", "で", "の", "や", "は", "も", "こそ",
+        "まで", "だけ", "など", "とか", "たり", "か", "ね", "よ", "な", "て", "ば", "ので", "のに",
+        // Auxiliary verbs, copulas and common inflections
+        "だ", "です", "でした", "だった", "である", "であり", "であった", "でしょう", "だろう",
+        "ます", "ました", "ませ", "まし", "た", "れる", "られる", "せる", "させる", "ない", "ず",
+        "する", "し", "して", "した", "され", "される", "いる", "い", "ある", "あり", "あった",
+        "なる", "なり", "なっ", "なった", "できる", "でき", "いう", "という",
+        // Demonstratives, formal nouns and connectives
+        "これ", "それ", "あれ", "この", "その", "あの", "こう", "そう", "ここ", "そこ", "こちら",
+        "こと", "もの", "ため", "ところ", "よう", "ほか", "そして", "また", "または", "および",
+        "ただし", "しかし", "さらに", "そこで", "について", "による", "によって", "として", "において"
+    ), false));
+
     @AnalysisSettings
     public interface Settings {
         @ListSetting(path = "stopwords")
@@ -50,12 +66,12 @@ public final class StopFactory implements TokenFilterFactory {
     }
 
     static CharArraySet words(List<String> inline, String file, boolean ignoreCase, String raw) {
-        if (file.isEmpty() && inline.isEmpty() && raw.isEmpty()) return JapaneseAnalyzer.getDefaultStopSet();
+        if (file.isEmpty() && inline.isEmpty() && raw.isEmpty()) return JAPANESE;
         List<String> entries = AnalysisFiles.load("stopwords", inline, file);
         if (entries.size() == 1 && entries.get(0).equals("_none_")) return CharArraySet.EMPTY_SET;
         CharArraySet result = new CharArraySet(entries.size(), ignoreCase);
         for (String word : entries) {
-            if (word.equals("_japanese_")) result.addAll(JapaneseAnalyzer.getDefaultStopSet());
+            if (word.equals("_japanese_")) result.addAll(JAPANESE);
             else result.add(word);
         }
         return CharArraySet.unmodifiableSet(result);

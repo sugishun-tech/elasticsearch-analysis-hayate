@@ -28,16 +28,13 @@ jobs:
         include:
           - major: '8'
             es: '8.19.27'
-            kuromoji_sha512: 98343ee4094ef8498baa955aad7be2eb5e115b2bea04fd3e0e923a82e601f099db67868cdeac23a3d1c20b2384602d7bc71d035d1e052e3ef3da44b5895803ff
             sha512: dceaea0318dcaa62aee3597a12a9cd5e3f460ef3a587979d349aad70edc4db097f03312f1a774e67d84148933f15494be896991dd14e6211fe99e9270331031f
           - major: '9'
             es: '9.6.0'
-            kuromoji_sha512: 1fd8a11196611afdce3934ec2371f086678c62e6848b3607a6702769a3e16b0fdf96aaa9335998fab9765f10a094489aff58f2d420dfd8872e123d8bbcb12dbf
             sha512: 7a8f2dc3e808ec3846da9cec21a5ddcba8cbac570d5180e35efe1dc990eef2399be25edebb21362524ad40b0cf8fdc7a956dffe95c99901dd15f4df1a54e255e
     env:
       ES_VERSION: ${{ matrix.es }}
       MAJOR: ${{ matrix.major }}
-      KUROMOJI_SHA512: ${{ matrix.kuromoji_sha512 }}
       ES_SHA512: ${{ matrix.sha512 }}
     steps:
       - name: Validate tag syntax before checkout
@@ -75,12 +72,12 @@ jobs:
           python3 tools/registry.py "$RUNNER_TEMP/elasticsearch-$ES_VERSION" "build/distributions/analysis-hayate-$(cat VERSION)-es$MAJOR.zip"
           # Manual releases can still check out tags predating --coexist.
           if grep -q -- '--coexist' tools/build.py; then
-            plugin="analysis-kuromoji-$ES_VERSION.zip"
-            curl -fsSL --retry 3 "https://artifacts.elastic.co/downloads/elasticsearch-plugins/analysis-kuromoji/$plugin" -o "$RUNNER_TEMP/$plugin"
-            echo "$KUROMOJI_SHA512  $RUNNER_TEMP/$plugin" | sha512sum -c -
             python3 tools/build.py --offline --test --es "$MAJOR" --coexist
-            python3 tools/registry.py "$RUNNER_TEMP/elasticsearch-$ES_VERSION" \
-              "build/distributions/analysis-hayate-$(cat VERSION)-coexist-es$MAJOR.zip" --kuromoji "$RUNNER_TEMP/$plugin"
+            # The 0.1.0 integration runner expects a second plugin for these aliases.
+            if [[ "$(cat VERSION)" != 0.1.0 ]]; then
+              python3 tools/registry.py "$RUNNER_TEMP/elasticsearch-$ES_VERSION" \
+                "build/distributions/analysis-hayate-$(cat VERSION)-coexist-es$MAJOR.zip"
+            fi
           fi
           python3 tools/smoke.py "$RUNNER_TEMP/elasticsearch-$ES_VERSION" "build/distributions/analysis-hayate-$(cat VERSION)-es$MAJOR.zip"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

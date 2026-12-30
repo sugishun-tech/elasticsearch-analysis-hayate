@@ -5,8 +5,10 @@ import java.io.StringReader;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
+import org.apache.lucene.analysis.CharArraySet;
 import org.apache.lucene.analysis.TokenStream;
 import org.apache.lucene.analysis.core.WhitespaceTokenizer;
+import org.apache.lucene.analysis.miscellaneous.SetKeywordMarkerFilter;
 import org.apache.lucene.analysis.tokenattributes.CharTermAttribute;
 import org.apache.lucene.analysis.tokenattributes.KeywordAttribute;
 import org.apache.lucene.analysis.tokenattributes.OffsetAttribute;
@@ -34,15 +36,38 @@ final class StopTests {
                 result.add(term + "/" + position.getPositionIncrement() + (keyword.isKeyword() ? "*" : ""));
             stream.end();
             if (!result.equals(List.of(expected)) || offset.endOffset() != text.length())
-                throw new AssertionError("Stop filter on [" + text + "]: " + result + ", end " + offset.endOffset());
+                throw new AssertionError("Filter on [" + text + "]: " + result + ", end " + offset.endOffset());
         }
+    }
+
+    private static void stemming(WhitespaceTokenizer source) throws IOException {
+        var stemmer = new StemmerFactory(() -> 4);
+        var stream = stemmer.create(source);
+        check(source, stream, "サーバー カー バター コーヒー ソファーー",
+            "サーバ/1", "カー/1", "バター/1", "コーヒ/1", "ソファー/1");
+        check(source, stream, "スーパーA 東京タワー こーひー ﾀｸｼｰ Aカー Ｔサーバー",
+            "スーパーA/1", "東京タワー/1", "こーひー/1", "ﾀｸｼｰ/1", "Aカー/1", "Ｔサーバー/1");
+        check(source, new StemmerFactory(() -> 2).create(source), "カー", "カ/1");
+        var marked = new SetKeywordMarkerFilter(source, new CharArraySet(List.of("コーヒー"), false));
+        check(source, stemmer.create(marked), "コーヒー スキャナー", "コーヒー/1*", "スキャナ/1");
+        check(source, stream, "");
     }
 
     static void run() throws IOException {
         var source = new WhitespaceTokenizer();
+        stemming(source);
         var defaults = new Settings(List.of(), "", false, true);
         check(source, new JaStopFactory(defaults).create(source), "東京 で 働く の", "東京/1", "働く/2");
         check(source, new StopFactory(defaults).create(source), "東京 で 働く の", "東京/1", "働く/2");
+        check(source, new StopFactory(defaults).create(source), "この 会社 は 募集 して いる",
+            "会社/2", "募集/2");
+        if (!StopFactory.words(List.of(), "", false, "[]").isEmpty())
+            throw new AssertionError("An explicit [] must not restore the built-in vocabulary");
+        if (!StopFactory.words(List.of("_japanese_"), "", false, "_japanese_")
+                .equals(StopFactory.words(List.of(), "", false, "")))
+            throw new AssertionError("_japanese_ must select the default set");
+        // Component filters also work behind non-morphological tokenizers.
+        check(source, Filters.stop(Filters.baseForm(source), PosTags.defaults()), "これ は", "これ/1", "は/1");
         var none = new Settings(List.of("_none_"), "", false, true);
         check(source, new StopFactory(none).create(source), "東京 の", "東京/1", "の/1");
         var replace = new Settings(List.of("it"), "", false, true);

@@ -1,7 +1,6 @@
 package tech.sugishun.hayate;
 
 import java.util.Set;
-import org.apache.lucene.analysis.ja.JapaneseAnalyzer;
 
 /**
  * IPADIC aliases for the JUMAN categories in HTAG0001. Keep the original label
@@ -11,13 +10,23 @@ import org.apache.lucene.analysis.ja.JapaneseAnalyzer;
 final class PosTags {
     private PosTags() {}
 
+    // JUMAN splits copulas from auxiliaries. Symbols use the inferred 記号
+    // alias below, so a full-width letter tagged 特殊 is still searchable.
+    private static final Set<String> DEFAULTS = Set.of(
+        "助詞", "助動詞", "判定詞", "接続詞", "記号", "フィラー", "非言語音", "その他-間投"
+    );
+
     static Set<String> defaults() {
-        return JapaneseAnalyzer.getDefaultStopTags();
+        return DEFAULTS;
     }
 
     static boolean matches(Tags.Tag tag, Set<String> stop) {
         if (stop.isEmpty()) return false;
         if (stop.contains(tag.pos()) || (tag.unknown() && stop.contains("未知語"))) return true;
+        // CSV entries may already carry a fully qualified particle or symbol tag.
+        if (tag.pos().startsWith("助詞-") && stop.contains("助詞")) return true;
+        if (tag.pos().startsWith("記号-") && !tag.pos().equals("記号-アルファベット") && stop.contains("記号"))
+            return true;
         String alias = switch (tag.pos()) {
             case "判定詞" -> "助動詞";
             case "助詞" -> particle(tag);

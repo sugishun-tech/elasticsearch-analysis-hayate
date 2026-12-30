@@ -20,7 +20,7 @@
 
 ## ビルド
 
-JDK 21 の `java` と `javac`、Python 3.10 以上を PATH に置く。Makefile は Python スクリプトの呼び出し用。初回は Maven Central からコンパイル用の JAR を取得し、[固定の SHA-256](../tools/dependencies.sha256) と照合する。Lucene の `lucene-analysis-kuromoji` のみを未改変で同梱する。ライセンスと IPADIC の配布条件は同 JAR の `META-INF` にある。Elasticsearch のプラグイン API、Lucene core、analysis-common はホストから読み込む。
+JDK 21 の `java` と `javac`、Python 3.10 以上を PATH に置く。Makefile は Python スクリプトの呼び出し用。初回は Maven Central からコンパイル用の JAR を取得し、[固定の SHA-256](../tools/dependencies.sha256) と照合する。外部の解析器や辞書は取得しない。Elasticsearch のプラグイン API、Lucene core、analysis-common はホストから読み込む。
 
 ```sh
 make test
@@ -33,7 +33,7 @@ python3 tools/build.py --offline --test
 (cd build/distributions && sha512sum -c ./*.sha512)
 ```
 
-出力は `build/distributions/`。プラグイン ZIP はルート直下に `stable-plugin-descriptor.properties`、`named_components.json`、本体 JAR、Lucene 日本語解析 JAR とライセンス類を含む。GitHub のソース ZIP はインストールには使えない。
+出力は `build/distributions/`。プラグイン ZIP はルート直下に `stable-plugin-descriptor.properties`、`named_components.json`、本体 JAR 1個とライセンス類を含む。ビルド時に追加 JAR・想定外のクラスやリソース・Kuromoji への参照がないことを検査する。GitHub のソース ZIP はインストールには使えない。
 
 ## C 版との照合
 
@@ -66,18 +66,16 @@ python3 tools/smoke.py "$ES_HOME" "$ZIP"
 
 0.0.1 の作成時に 8.19.0、8.19.27、9.0.0、9.6.0 で公式 CLI のインストールと削除、`registry.py` の検査を確認した。実行環境の Unix ソケットと procfs の制約でノードの起動は完了せず、HTTP 経由の確認は CI のテストに含めている。
 
-### 公式 Kuromoji との比較
+### 移行時の回帰試験
 
-配布版と同じバージョンの公式 ZIP を用意し、両方を一時ディレクトリに展開して照合する。以下は9系の例。
+`RegistryTest.migration` は 0.1.0 で公式版と照合した20例を固定し、語、開始・終了オフセット、位置、位置長を検査する。任意の入力に対して解析結果の一致を保証するものではない。ビルド・テスト・CI のいずれにも公式版の ZIP は不要。
 
 ```sh
 make coexist ES=9
-python3 tools/registry.py "$ES_HOME" \
-  "build/distributions/analysis-hayate-$(cat VERSION)-coexist-es9.zip" \
-  --kuromoji /tmp/analysis-kuromoji-9.6.0.zip
+python3 tools/registry.py "$ES_HOME" "build/distributions/analysis-hayate-$(cat VERSION)-coexist-es9.zip"
 ```
 
-`RegistryTest.migration` では同じ設定のコンポーネント名を置換し、語・開始位置・終了位置・トークン位置・位置長を比較する。単独版でも期待値を確認する。比較対象は両エンジンで一致が期待できる例で、未知語を含む任意の日本語の一致は保証しない。CI では公式 ZIP の SHA-512 も固定する。
+併用版は他のプラグインと名前が重複する3つのフィルターの登録を省く。本体 JAR は単独版と同じ。併用版の試験も Hayate 単体で実行し、名前の重複を避けた設定を確認する。
 
 ## GitHub Actions とタグ
 

@@ -18,6 +18,8 @@ final class PosTagsTests {
     static void run() {
         String sentence = "私は東京で働きました。";
         removed(sentence, PosTags.defaults(), "は", "で", "ました", "。");
+        removed("これはペンです。", PosTags.defaults(), "は", "です", "。");
+        removed("「東京」、大阪！", PosTags.defaults(), "「", "」", "、", "！");
         removed(sentence, Set.of("助詞"), "は", "で");
         removed(sentence, Set.of("助詞-格助詞-一般"), "で");
         removed(sentence, Set.of("助詞-係助詞"), "は");
@@ -33,5 +35,9 @@ final class PosTagsTests {
         var custom = new Tags.Tag("求人", "名詞-専門用語", "キュウジン", "*", "*", false);
         if (!PosTags.matches(custom, Set.of("名詞-専門用語")) || PosTags.matches(custom, Set.of("名詞-一般")))
             throw new AssertionError("Custom POS labels must be matched literally");
+        var particle = new Tags.Tag("を", "助詞-格助詞-一般", "ヲ", "*", "*", false);
+        var letter = new Tags.Tag("Ａ", "記号-アルファベット", "エー", "*", "*", false);
+        if (!PosTags.matches(particle, PosTags.defaults()) || PosTags.matches(letter, PosTags.defaults()))
+            throw new AssertionError("Default handling of detailed dictionary tags");
     }
 }

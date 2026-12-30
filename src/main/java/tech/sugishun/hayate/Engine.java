@@ -47,6 +47,17 @@ final class Engine {
 
     /** Analyze a single run between spaces. All returned offsets are original UTF-16 indices. */
     Token[] analyze(String run, UserDictionary user) {
+        return analyze(run, user, null);
+    }
+
+    String basePos(String surface) { return tags.basePos(surface); }
+
+    Token tagged(String surface, int start) {
+        return new Token(surface, start, start + surface.length(), tags.tag(new String[]{surface})[0]);
+    }
+
+    // Optional margins indexed by UTF-16 end offset for alternative segmentation.
+    Token[] analyze(String run, UserDictionary user, int[] margins) {
         if (run.isEmpty()) return new Token[0];
         int[] cp = new int[run.length()];
         int[] off = new int[run.length() + 1];
@@ -64,6 +75,12 @@ final class Engine {
         reconsider(run, off, n, cuts, scores);
         repetitions(run, cp, off, n, cuts);
         Spans.protect(cp, n, cuts);
+        if (margins != null) {
+            java.util.Arrays.fill(margins, Integer.MAX_VALUE);
+            for (int i = 0; i + 1 < n; i++) {
+                if (cuts[i] != Spans.LOCKED) margins[off[i + 1]] = Math.abs(scores[i]);
+            }
+        }
         Map<Integer, Tags.Tag> overrides = user.apply(cp, off, n, cuts);
         int count = 0;
         for (byte cut : cuts) if (cut == 1) count++;

@@ -10,6 +10,7 @@ import shutil
 import subprocess
 import sys
 from urllib.request import urlopen
+from io import BytesIO
 from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile, ZipInfo
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -35,7 +36,6 @@ def dependencies(es, lucene, offline):
         ("org/elasticsearch/plugin", "elasticsearch-plugin-analysis-api", es),
         ("org/apache/lucene", "lucene-core", lucene),
         ("org/apache/lucene", "lucene-analysis-common", lucene),
-        ("org/apache/lucene", "lucene-analysis-kuromoji", lucene),
     ]:
         filename = f"{artifact}-{version}.jar"
         dest = BUILD / "deps" / filename
@@ -71,6 +71,23 @@ def compile_java(root, output, classpath, release):
                     *sorted(root.rglob("*.java"))], check=True)
 
 
+def verify_archive(dest, jar_name):
+    """Enforce the single-JAR distribution and reject external Japanese analyzer references."""
+    package = PACKAGE.replace(".", "/") + "/"
+    with ZipFile(dest) as plugin:
+        if [n for n in plugin.namelist() if n.endswith(".jar")] != [jar_name]:
+            sys.exit("Unexpected runtime dependency in plugin ZIP")
+        with ZipFile(BytesIO(plugin.read(jar_name))) as jar:
+            for name in jar.namelist():
+                if name == "META-INF/MANIFEST.MF" or name in (package + "tags.bin", package + "refine.bin"):
+                    continue
+                if not name.startswith(package) or not name.endswith(".class"):
+                    sys.exit(f"Unexpected class or resource: {name}")
+                data = jar.read(name).replace(b".", b"/").lower()
+                if b"org/apache/lucene/analysis/ja/" in data or b"kuromoji" in data:
+                    sys.exit(f"Forbidden analyzer dependency in {name}")
+
+
 def build(major, args):
     es, lucene, java = TARGETS[major]
     cp = os.pathsep.join(map(str, dependencies(es, lucene, args.offline)))
@@ -93,7 +110,7 @@ def build(major, args):
     template = (SRC / descriptor).read_text()
     named = (SRC / "named_components.json").read_bytes()
     if args.coexist:
-        # These three unprefixed names are already registered by analysis-kuromoji.
+        # Allow another installed plugin to own the unprefixed aliases.
         components = json.loads(named)
         filters = components["org.elasticsearch.plugin.analysis.TokenFilterFactory"]
         for alias in ("ja_stop", "hiragana_uppercase", "katakana_uppercase"):
@@ -104,10 +121,9 @@ def build(major, args):
         put(z, descriptor, template.format(version=VERSION, java=java, es=es).encode("ascii"))
         put(z, "named_components.json", named)
         put(z, jar.name, jar.read_bytes(), ZIP_STORED)
-        module = BUILD / "deps" / f"lucene-analysis-kuromoji-{lucene}.jar"
-        put(z, module.name, module.read_bytes(), ZIP_STORED)
         for f in ["LICENSE", "NOTICE.txt", "licenses/HAYATE-LICENSE", "licenses/JUMAN-COPYING"]:
             put(z, f, (ROOT / f).read_bytes())
+    verify_archive(dest, jar.name)
     checksum = hashlib.sha512(dest.read_bytes()).hexdigest()
     dest.with_suffix(".zip.sha512").write_text(f"{checksum}  {dest.name}\n", encoding="ascii")
     print(f"Built {dest.name} against Elasticsearch {es}, Lucene {lucene}", flush=True)
@@ -131,7 +147,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--es", choices=TARGETS, help="one major only (default: both)")
     p.add_argument("--test", action="store_true", help="run Java tests against the packaged JAR")
-    p.add_argument("--coexist", action="store_true", help="leave shared filter names to analysis-kuromoji")
+    p.add_argument("--coexist", action="store_true", help="omit the three unprefixed filter aliases")
     p.add_argument("--offline", action="store_true", help="use verified local build/deps only")
     p.add_argument("--hayate", type=Path, help="built hayate 0.5.0 checkout for C parity")
     p.add_argument("--corpus", type=Path, help="optional alternate input file for --hayate")

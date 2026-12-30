@@ -58,7 +58,22 @@ final class NumberTests {
         }
     }
 
+    private static void numerals() {
+        check(Numerals.normalize("〇一二三四五六七八九"), "123456789");
+        check(Numerals.normalize("〇零００．００"), "0");
+        check(Numerals.normalize("０，００１．２０００"), "1.2");
+        check(Numerals.normalize("零万"), "0");
+        check(Numerals.normalize("百十万三千五十六"), "1103056");
+        check(Numerals.normalize("九千八百七十六億五千四百三十二万一千二百三十四"), "987654321234");
+        check(Numerals.normalize("十兆３億２,５００万"), "10000325000000");
+        check(Numerals.normalize("一垓二京三兆四億五万六"), "100020003000400050006");
+        check(Numerals.normalize("０.０００００００００００００００００１億"), "0.0000000001");
+        check(Numerals.normalize("１２．３．４"), "１２．３．４");
+        check(Numerals.normalize("８".repeat(5000)), "8".repeat(5000));
+    }
+
     static void run() throws IOException {
+        numerals();
         var factory = new NumberFactory();
         var source = new HayateTokenizer(UserDictionary.EMPTY, true);
         var filter = factory.create(source);

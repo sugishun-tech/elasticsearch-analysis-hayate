@@ -2,8 +2,6 @@ package tech.sugishun.hayate;
 
 import java.util.Locale;
 import org.apache.lucene.analysis.TokenStream;
-import org.apache.lucene.analysis.ja.JapaneseCompletionFilter;
-import org.apache.lucene.analysis.ja.JapaneseCompletionFilter.Mode;
 import org.elasticsearch.plugin.Inject;
 import org.elasticsearch.plugin.NamedComponent;
 import org.elasticsearch.plugin.analysis.TokenFilterFactory;
@@ -18,6 +16,7 @@ public final class CompletionFilterFactory implements TokenFilterFactory {
         String mode();
     }
 
+    private enum Mode { INDEX, QUERY }
     private final Mode mode;
 
     @Inject
@@ -30,5 +29,5 @@ public final class CompletionFilterFactory implements TokenFilterFactory {
         }
     }
 
-    @Override public TokenStream create(TokenStream input) { return new JapaneseCompletionFilter(input, mode); }
+    @Override public TokenStream create(TokenStream input) { return new CompletionFilter(input, mode == Mode.QUERY); }
 }

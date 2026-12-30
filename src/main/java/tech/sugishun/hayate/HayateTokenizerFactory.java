@@ -3,7 +3,7 @@ package tech.sugishun.hayate;
 import java.util.List;
 import java.util.Locale;
 import org.apache.lucene.analysis.Tokenizer;
-import org.apache.lucene.analysis.ja.JapaneseTokenizer.Mode;
+import tech.sugishun.hayate.HayateTokenizer.Mode;
 import org.elasticsearch.plugin.Inject;
 import org.elasticsearch.plugin.NamedComponent;
 import org.elasticsearch.plugin.analysis.TokenizerFactory;
@@ -29,18 +29,16 @@ public final class HayateTokenizerFactory implements TokenizerFactory {
         }
         List<String> rules = AnalysisFiles.load("user_dictionary_rules", settings.userDictionaryRules(),
                                                settings.dictionaryFile());
-        UserDictionary parsed = rules.isEmpty() ? UserDictionary.EMPTY : new UserDictionary(rules, settings.lenient());
+        dictionary = rules.isEmpty() ? UserDictionary.EMPTY : new UserDictionary(rules, settings.lenient());
         discardPunctuation = analyzer || settings.discardPunctuation();
         discardCompound = analyzer || settings.discardCompound();
         if (settings.nbestCost() < -1) throw new IllegalArgumentException("nbest_cost must be >= -1");
         nbest = settings.nbestCost() > 0 || !settings.nbestExamples().isEmpty()
-            ? new NBest(settings, rules, mode, discardPunctuation, discardCompound) : null;
-        dictionary = nbest == null ? parsed : UserDictionary.EMPTY;
+            ? new NBest(settings, dictionary, mode, discardCompound) : null;
     }
 
     @Override
     public Tokenizer create() {
-        if (nbest != null) return nbest.create();
-        return new HayateTokenizer(dictionary, discardPunctuation, mode, discardCompound);
+        return new HayateTokenizer(dictionary, discardPunctuation, mode, discardCompound, nbest);
     }
 }

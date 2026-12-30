@@ -10,7 +10,6 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.Executors;
 import org.apache.lucene.analysis.Analyzer;
 import org.apache.lucene.analysis.TokenStream;
-import org.apache.lucene.analysis.ja.JapaneseReadingFormFilter;
 import org.apache.lucene.analysis.charfilter.MappingCharFilter;
 import org.apache.lucene.analysis.charfilter.NormalizeCharMap;
 import org.apache.lucene.analysis.core.KeywordTokenizer;
@@ -28,7 +27,7 @@ public final class Tests {
     private static final String SAMPLE = "すもももももももものうち";
     private static final String JOB = "求人検索エンジン";
     private static final String RULE = JOB + "\t求人検索\t名詞\tキュウジンケンサクエンジン\t*\t*\t-5";
-    private record Settings(boolean discardPunctuation, List<String> userDictionaryRules,
+    record Settings(boolean discardPunctuation, List<String> userDictionaryRules,
                             String dictionaryFile, String mode, boolean discardCompound,
                             int nbestCost, String nbestExamples) implements HayateSettings {
         Settings(boolean punctuation, List<String> rules, String file, String mode) {
@@ -130,8 +129,8 @@ public final class Tests {
         eq(stopped.get(1).term(), "働く");
         eq(stopped.get(1).step(), 2);
         eq(stopped.get(1).tag().reading(), "はたらいた");
-        eq(terms(new JapaneseReadingFormFilter(tokenizer("働いた")), 3), List.of("ハタライタ"));
-        eq(terms(new JapaneseReadingFormFilter(tokenizer("🐕")), 2), List.of("🐕"));
+        eq(terms(ReadingFormFactory.reading(tokenizer("働いた"), false), 3), List.of("ハタライタ"));
+        eq(terms(ReadingFormFactory.reading(tokenizer("🐕"), false), 2), List.of("🐕"));
         eq(terms(Filters.key(tokenizer("Ｃ＋＋ ｱﾙﾊﾞｲﾄ")), 10), List.of("c++", "アルバイト"));
         var kw = new KeywordTokenizer();
         kw.setReader(new StringReader("コンピューター"));
@@ -139,7 +138,7 @@ public final class Tests {
         kw.setReader(new StringReader("コーヒー"));
         eq(terms(Filters.stem(kw, 5), 4), List.of("コーヒー"));
         kw.setReader(new StringReader("abc"));
-        eq(terms(new JapaneseReadingFormFilter(Filters.baseForm(kw)), 3), List.of("abc"));
+        eq(terms(ReadingFormFactory.reading(Filters.baseForm(kw), false), 3), List.of("abc"));
         var marked = new SetKeywordMarkerFilter(tokenizer("働いた"), new CharArraySet(List.of("働いた"), false));
         eq(terms(Filters.baseForm(marked), 3), List.of("働いた"));
         try (var s = tokenizer("東京で働いた")) {
@@ -159,7 +158,7 @@ public final class Tests {
         var factory = new HayateTokenizerFactory(custom);
         var t = factory.create();
         t.setReader(new StringReader(JOB));
-        eq(terms(new JapaneseReadingFormFilter(t), JOB.length()), List.of("キュウジンケンサクエンジン"));
+        eq(terms(ReadingFormFactory.reading(t, false), JOB.length()), List.of("キュウジンケンサクエンジン"));
         t.setReader(new StringReader(JOB));
         eq(terms(Filters.baseForm(t), JOB.length()), List.of("求人検索"));
         String url = "https://example.org/path";
@@ -199,8 +198,12 @@ public final class Tests {
         try (Analyzer a = new CompletionAnalyzerFactory(DEFAULT).create()) {
             eq(terms(a.tokenStream("f", "東京"), 2), List.of("東京", "toukyou"));
         }
-        eq(terms(new JapaneseReadingFormFilter(tokenizer("東京"), true), 2), List.of("tōkyō"));
-        eq(terms(Filters.hiragana(new JapaneseReadingFormFilter(tokenizer("東京"))), 2), List.of("とうきょう"));
+        try (Analyzer a = new CompletionAnalyzerFactory(new Settings(true, List.of(), "", "query")).create()) {
+            eq(terms(a.tokenStream("f", "東京ｔ"), 3), List.of("東京t", "toukyout"));
+            eq(terms(a.tokenStream("f", "東京 t"), 4), List.of("東京", "toukyou", "t"));
+        }
+        eq(terms(ReadingFormFactory.reading(tokenizer("東京"), true), 2), List.of("tōkyō"));
+        eq(terms(Filters.hiragana(ReadingFormFactory.reading(tokenizer("東京"), false)), 2), List.of("とうきょう"));
     }
 
     private static void reuse() throws Exception {
@@ -238,6 +241,9 @@ public final class Tests {
         DictionaryTests.run();
         StopTests.run();
         NumberTests.run();
+        KanaFilterTests.run();
+        ReadingTests.run();
+        GraphTests.run();
         migration();
         System.out.println("Lucene OK: factories, morphology, UTF-16, punctuation, filters, rules, reuse and concurrency");
     }

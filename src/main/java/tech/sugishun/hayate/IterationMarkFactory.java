@@ -1,7 +1,6 @@
 package tech.sugishun.hayate;
 
 import java.io.Reader;
-import org.apache.lucene.analysis.ja.JapaneseIterationMarkCharFilter;
 import org.elasticsearch.plugin.Inject;
 import org.elasticsearch.plugin.NamedComponent;
 import org.elasticsearch.plugin.analysis.CharFilterFactory;
@@ -27,6 +26,6 @@ public final class IterationMarkFactory implements CharFilterFactory {
         kana = settings.kana();
     }
 
-    @Override public Reader create(Reader input) { return new JapaneseIterationMarkCharFilter(input, kanji, kana); }
+    @Override public Reader create(Reader input) { return new IterationMarks(input, kanji, kana); }
     @Override public Reader normalize(Reader input) { return create(input); }
 }

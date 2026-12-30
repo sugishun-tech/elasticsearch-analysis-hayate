@@ -1,6 +1,6 @@
 # elasticsearch-analysis-hayate
 
-Elasticsearch で日本語を分割・検索する [hayate](https://github.com/sugishun-tech/hayate) プラグイン。
+Elasticsearch で日本語を分割・検索する [hayate](https://github.com/sugishun-tech/hayate) プラグイン。Kuromoji のライブラリや辞書は不要。
 
 ## インストール
 
@@ -19,13 +19,13 @@ ls build/distributions/*.zip
 対象の ZIP を展開せず各ノードの `/tmp` に置く。以下は Debian パッケージ版の例。ファイル名を手元の ZIP に合わせ、各ノードで順に実行する。
 
 ```sh
-zip=/tmp/analysis-hayate-0.1.0-es9.zip
+zip=/tmp/analysis-hayate-0.2.0-es9.zip
 ls -l "$zip" &&
   sudo /usr/share/elasticsearch/bin/elasticsearch-plugin install --batch "file://$zip" &&
   sudo systemctl restart elasticsearch
 ```
 
-tar 版は展開先で `bin/elasticsearch-plugin install --batch file:///tmp/analysis-hayate-0.1.0-es9.zip` を実行して再起動する。
+tar 版は展開先で `bin/elasticsearch-plugin install --batch file:///tmp/analysis-hayate-0.2.0-es9.zip` を実行して再起動する。
 
 ## 動作確認
 

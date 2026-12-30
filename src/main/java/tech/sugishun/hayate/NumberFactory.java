@@ -3,7 +3,6 @@ package tech.sugishun.hayate;
 import java.io.IOException;
 import org.apache.lucene.analysis.TokenFilter;
 import org.apache.lucene.analysis.TokenStream;
-import org.apache.lucene.analysis.ja.JapaneseNumberFilter;
 import org.apache.lucene.analysis.tokenattributes.CharTermAttribute;
 import org.apache.lucene.analysis.tokenattributes.KeywordAttribute;
 import org.apache.lucene.analysis.tokenattributes.OffsetAttribute;
@@ -16,9 +15,8 @@ import org.elasticsearch.plugin.analysis.TokenFilterFactory;
 public final class NumberFactory implements TokenFilterFactory {
     @Override public TokenStream create(TokenStream input) { return new Numbers(input); }
 
-    /** Use Lucene's numeral grammar, but preserve Hayate's grouped decimals and morphology. */
+    /** Join adjacent numeric tokens while retaining the first token's morphology. */
     private static final class Numbers extends TokenFilter {
-        private final JapaneseNumberFilter parser;
         private final CharTermAttribute term = addAttribute(CharTermAttribute.class);
         private final OffsetAttribute offset = addAttribute(OffsetAttribute.class);
         private final PositionIncrementAttribute step = addAttribute(PositionIncrementAttribute.class);
@@ -30,7 +28,6 @@ public final class NumberFactory implements TokenFilterFactory {
 
         Numbers(TokenStream input) {
             super(input);
-            parser = new JapaneseNumberFilter(input);
         }
 
         @Override public void reset() throws IOException {
@@ -42,10 +39,10 @@ public final class NumberFactory implements TokenFilterFactory {
 
         private boolean numeric(boolean first) {
             if (term.length() == 0 || keyword.isKeyword() || length.getPositionLength() != 1) return false;
-            if (first && !parser.isNumeral(term.charAt(0))) return false;
+            if (first && !Numerals.isNumeral(term.charAt(0))) return false;
             for (int i = 0; i < term.length(); i++) {
                 char c = term.charAt(i);
-                if (!parser.isNumeral(c) && !parser.isNumeralPunctuation(c)) return false;
+                if (!Numerals.isNumeral(c) && !Numerals.isPunctuation(c)) return false;
             }
             return true;
         }
@@ -99,7 +96,7 @@ public final class NumberFactory implements TokenFilterFactory {
                 current = captureState();
             }
             restoreState(first);
-            term.setEmpty().append(parser.normalizeNumber(number.toString()));
+            term.setEmpty().append(Numerals.normalize(number));
             offset.setOffset(offset.startOffset(), end);
             return true;
         }

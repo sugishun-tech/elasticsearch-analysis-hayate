@@ -5,7 +5,7 @@ import org.elasticsearch.plugin.Inject;
 import org.elasticsearch.plugin.NamedComponent;
 import org.elasticsearch.plugin.analysis.TokenFilterFactory;
 
-/** Kuromoji's Japanese stop filter does not contain the plugin name. */
+/** Unprefixed alias for the Japanese stop filter. */
 @NamedComponent("ja_stop")
 public final class JaStopFactory implements TokenFilterFactory {
     private final StopFactory delegate;

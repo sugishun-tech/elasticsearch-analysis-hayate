@@ -1,6 +1,5 @@
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.function.Function;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -95,7 +94,7 @@ public final class RegistryTest {
                 .tokenizer(tokenizer).explain(true), registry, null, 10000);
             System.out.println(detail);
             if (!detail.toString().contains("はたらいた")) throw new AssertionError("Missing reading");
-            migration(registry, env.configDir(), service.pluginMap().containsKey("analysis-kuromoji"));
+            migration(registry, env.configDir(), Boolean.parseBoolean(args[1]));
             index(registry.getAnalyzer("hayate"));
             configured(registry);
         }
@@ -109,72 +108,109 @@ public final class RegistryTest {
                                                   t.getPosition(), t.getPositionLength())).toList();
     }
 
-    // Only replace component names. Check both expected terms and the reference token graph.
-    private static void compare(AnalysisRegistry registry, boolean reference,
-                                Function<String, AnalyzeAction.Request> request, String... expected) throws Exception {
-        var actual = analyze(registry, request.apply("hayate"));
-        if (!actual.stream().map(Term::text).toList().equals(List.of(expected)))
-            throw new AssertionError(actual + " expected " + List.of(expected));
-        if (reference) {
-            var original = analyze(registry, request.apply("kuromoji"));
-            if (!original.equals(actual)) throw new AssertionError(actual + " vs Kuromoji " + original);
-        }
-        System.out.println(actual);
+    // Retain the term, UTF-16 span, absolute position and position length of
+    // every previously compared result without requiring a second plugin.
+    private static void compare(AnalysisRegistry registry, AnalyzeAction.Request request, Term... expected)
+            throws Exception {
+        var actual = analyze(registry, request);
+        if (!actual.equals(List.of(expected))) throw new AssertionError(actual + " expected " + List.of(expected));
     }
 
-    private static void migration(AnalysisRegistry r, Path config, boolean reference) throws Exception {
+    private static void migration(AnalysisRegistry r, Path config, boolean aliases) throws Exception {
+        String stop = aliases ? "ja_stop" : "hayate_stop";
         String csv = "東京大学,東京 大学,トウキョウ ダイガク,カスタム名詞";
         Files.writeString(config.resolve("user.csv"), csv + "\n");
         Files.writeString(config.resolve("words.txt"), "大阪\n");
         Files.writeString(config.resolve("pos.txt"), "助詞-格助詞-一般\n");
-        compare(r, reference, p -> new AnalyzeAction.Request().text("東京の大学").analyzer(p), "東京", "大学");
-        compare(r, reference, p -> new AnalyzeAction.Request().text("東京").analyzer(p + "_completion"), "東京", "toukyou");
-        compare(r, reference, p -> new AnalyzeAction.Request().text("東京").tokenizer(p + "_tokenizer")
-                .addTokenFilter(Map.of("type", p + "_completion", "mode", "query")), "東京", "toukyou");
-        compare(r, reference, p -> new AnalyzeAction.Request().text("東京大学").tokenizer(Map.of(
-                "type", p + "_tokenizer", "user_dictionary_rules", List.of(csv, csv), "lenient", true))
-                .addTokenFilter(p + "_readingform"), "トウキョウ", "ダイガク");
-        compare(r, reference, p -> new AnalyzeAction.Request().text("東京大学").tokenizer(Map.of(
-                "type", p + "_tokenizer", "user_dictionary", "user.csv"))
-                .addTokenFilter(Map.of("type", p + "_readingform", "use_romaji", true)), "tōkyō", "daigaku");
-        compare(r, reference, p -> new AnalyzeAction.Request().text("東京で大阪").tokenizer(p + "_tokenizer")
-                .addTokenFilter(Map.of("type", p + "_part_of_speech", "stoptags_path", "pos.txt"))
-                .addTokenFilter(Map.of("type", "ja_stop", "stopwords_path", "words.txt")), "東京");
-        compare(r, reference, p -> new AnalyzeAction.Request().text("関西国際空港").tokenizer(Map.of(
-                "type", p + "_tokenizer", "mode", "search", "discard_compound_token", false)),
-                "関西", "関西国際空港", "国際", "空港");
-        compare(r, reference, p -> new AnalyzeAction.Request().text("箱根山").tokenizer(Map.of(
-                "type", p + "_tokenizer", "mode", "normal", "nbest_examples", "/箱根山-箱根/")),
-                "箱根", "箱根山", "山");
-        compare(r, reference, p -> new AnalyzeAction.Request().text("三万二千円").tokenizer(p + "_tokenizer")
-                .addTokenFilter(p + "_number"), "32000", "円");
-        compare(r, reference, p -> new AnalyzeAction.Request().text("時々いすゞ").tokenizer("keyword")
-                .addCharFilter(p + "_iteration_mark"), "時時いすず");
-        compare(r, reference, p -> new AnalyzeAction.Request().text("時々いすゞ").tokenizer("keyword")
-                .addCharFilter(Map.of("type", p + "_iteration_mark", "normalize_kanji", false)), "時々いすず");
-        compare(r, reference, p -> new AnalyzeAction.Request().text("コンピューター").tokenizer("keyword")
-                .addTokenFilter(Map.of("type", p + "_stemmer", "minimum_length", 5)), "コンピュータ");
-        compare(r, reference, p -> new AnalyzeAction.Request().text("走る").tokenizer(p + "_tokenizer")
-                .addTokenFilter(p + "_baseform"), "走る");
-        compare(r, reference, p -> new AnalyzeAction.Request().text("東京  大阪。").tokenizer(Map.of(
-                "type", p + "_tokenizer", "discard_punctuation", false)), "東京", "  ", "大阪", "。");
-        compare(r, reference, p -> new AnalyzeAction.Request().text("関西国際空港").tokenizer(Map.of(
-                "type", p + "_tokenizer", "mode", "normal")), "関西国際空港");
-        compare(r, reference, p -> new AnalyzeAction.Request().text("関西国際空港").tokenizer(Map.of(
-                "type", p + "_tokenizer", "mode", "search", "discard_compound_token", true)),
-                "関西", "国際", "空港");
-        compare(r, reference, p -> new AnalyzeAction.Request().text("ABCXYZ").tokenizer(Map.of(
-                "type", p + "_tokenizer", "mode", "extended")), "A", "B", "C", "X", "Y", "Z");
-        compare(r, reference, p -> new AnalyzeAction.Request().text("箱根山").tokenizer(Map.of(
-                "type", p + "_tokenizer", "mode", "normal", "nbest_cost", 10000)),
-                "箱根", "箱根山", "山");
-        compare(r, reference, p -> new AnalyzeAction.Request().text("東京で働く").tokenizer(p + "_tokenizer")
-                .addTokenFilter(p + "_baseform").addTokenFilter(p + "_part_of_speech").addTokenFilter("ja_stop")
-                .addTokenFilter(p + "_stemmer"), "東京", "働く");
-        compare(r, reference, p -> new AnalyzeAction.Request().text("東京の大学").tokenizer(p + "_tokenizer")
-                .addTokenFilter(Map.of("type", p + "_part_of_speech", "stoptags", List.of())),
-                "東京", "の", "大学");
-        if (!reference) {
+        compare(r, new AnalyzeAction.Request().text("東京の大学").analyzer("hayate"),
+                new Term("東京", 0, 2, 0, 1),
+                new Term("大学", 3, 5, 2, 1));
+        compare(r, new AnalyzeAction.Request().text("東京").analyzer("hayate_completion"),
+                new Term("東京", 0, 2, 0, 1),
+                new Term("toukyou", 0, 2, 0, 1));
+        compare(r, new AnalyzeAction.Request().text("東京").tokenizer("hayate_tokenizer")
+                .addTokenFilter(Map.of("type", "hayate_completion", "mode", "query")),
+                new Term("東京", 0, 2, 0, 1),
+                new Term("toukyou", 0, 2, 0, 1));
+        compare(r, new AnalyzeAction.Request().text("東京大学").tokenizer(Map.of(
+                "type", "hayate_tokenizer", "user_dictionary_rules", List.of(csv, csv), "lenient", true))
+                .addTokenFilter("hayate_readingform"),
+                new Term("トウキョウ", 0, 2, 0, 1),
+                new Term("ダイガク", 2, 4, 1, 1));
+        compare(r, new AnalyzeAction.Request().text("東京大学").tokenizer(Map.of(
+                "type", "hayate_tokenizer", "user_dictionary", "user.csv"))
+                .addTokenFilter(Map.of("type", "hayate_readingform", "use_romaji", true)),
+                new Term("tōkyō", 0, 2, 0, 1),
+                new Term("daigaku", 2, 4, 1, 1));
+        compare(r, new AnalyzeAction.Request().text("東京で大阪").tokenizer("hayate_tokenizer")
+                .addTokenFilter(Map.of("type", "hayate_part_of_speech", "stoptags_path", "pos.txt"))
+                .addTokenFilter(Map.of("type", stop, "stopwords_path", "words.txt")),
+                new Term("東京", 0, 2, 0, 1));
+        compare(r, new AnalyzeAction.Request().text("関西国際空港").tokenizer(Map.of(
+                "type", "hayate_tokenizer", "mode", "search", "discard_compound_token", false)),
+                new Term("関西", 0, 2, 0, 1),
+                new Term("関西国際空港", 0, 6, 0, 3),
+                new Term("国際", 2, 4, 1, 1),
+                new Term("空港", 4, 6, 2, 1));
+        compare(r, new AnalyzeAction.Request().text("箱根山").tokenizer(Map.of(
+                "type", "hayate_tokenizer", "mode", "normal", "nbest_examples", "/箱根山-箱根/")),
+                new Term("箱根", 0, 2, 0, 1),
+                new Term("箱根山", 0, 3, 0, 2),
+                new Term("山", 2, 3, 1, 1));
+        compare(r, new AnalyzeAction.Request().text("三万二千円").tokenizer("hayate_tokenizer")
+                .addTokenFilter("hayate_number"),
+                new Term("32000", 0, 4, 0, 1),
+                new Term("円", 4, 5, 1, 1));
+        compare(r, new AnalyzeAction.Request().text("時々いすゞ").tokenizer("keyword")
+                .addCharFilter("hayate_iteration_mark"),
+                new Term("時時いすず", 0, 5, 0, 1));
+        compare(r, new AnalyzeAction.Request().text("時々いすゞ").tokenizer("keyword")
+                .addCharFilter(Map.of("type", "hayate_iteration_mark", "normalize_kanji", false)),
+                new Term("時々いすず", 0, 5, 0, 1));
+        compare(r, new AnalyzeAction.Request().text("コンピューター").tokenizer("keyword")
+                .addTokenFilter(Map.of("type", "hayate_stemmer", "minimum_length", 5)),
+                new Term("コンピュータ", 0, 7, 0, 1));
+        compare(r, new AnalyzeAction.Request().text("走る").tokenizer("hayate_tokenizer")
+                .addTokenFilter("hayate_baseform"),
+                new Term("走る", 0, 2, 0, 1));
+        compare(r, new AnalyzeAction.Request().text("東京  大阪。").tokenizer(Map.of(
+                "type", "hayate_tokenizer", "discard_punctuation", false)),
+                new Term("東京", 0, 2, 0, 1),
+                new Term("  ", 2, 4, 1, 1),
+                new Term("大阪", 4, 6, 2, 1),
+                new Term("。", 6, 7, 3, 1));
+        compare(r, new AnalyzeAction.Request().text("関西国際空港").tokenizer(Map.of(
+                "type", "hayate_tokenizer", "mode", "normal")),
+                new Term("関西国際空港", 0, 6, 0, 1));
+        compare(r, new AnalyzeAction.Request().text("関西国際空港").tokenizer(Map.of(
+                "type", "hayate_tokenizer", "mode", "search", "discard_compound_token", true)),
+                new Term("関西", 0, 2, 0, 1),
+                new Term("国際", 2, 4, 1, 1),
+                new Term("空港", 4, 6, 2, 1));
+        compare(r, new AnalyzeAction.Request().text("ABCXYZ").tokenizer(Map.of(
+                "type", "hayate_tokenizer", "mode", "extended")),
+                new Term("A", 0, 1, 0, 1),
+                new Term("B", 1, 2, 1, 1),
+                new Term("C", 2, 3, 2, 1),
+                new Term("X", 3, 4, 3, 1),
+                new Term("Y", 4, 5, 4, 1),
+                new Term("Z", 5, 6, 5, 1));
+        compare(r, new AnalyzeAction.Request().text("箱根山").tokenizer(Map.of(
+                "type", "hayate_tokenizer", "mode", "normal", "nbest_cost", 10000)),
+                new Term("箱根", 0, 2, 0, 1),
+                new Term("箱根山", 0, 3, 0, 2),
+                new Term("山", 2, 3, 1, 1));
+        compare(r, new AnalyzeAction.Request().text("東京で働く").tokenizer("hayate_tokenizer")
+                .addTokenFilter("hayate_baseform").addTokenFilter("hayate_part_of_speech").addTokenFilter(stop)
+                .addTokenFilter("hayate_stemmer"),
+                new Term("東京", 0, 2, 0, 1),
+                new Term("働く", 3, 5, 2, 1));
+        compare(r, new AnalyzeAction.Request().text("東京の大学").tokenizer("hayate_tokenizer")
+                .addTokenFilter(Map.of("type", "hayate_part_of_speech", "stoptags", List.of())),
+                new Term("東京", 0, 2, 0, 1),
+                new Term("の", 2, 3, 1, 1),
+                new Term("大学", 3, 5, 2, 1));
+        if (aliases) {
             terms(r, new AnalyzeAction.Request().text("東京の大学").tokenizer("hayate_tokenizer")
                     .addTokenFilter(Map.of("type", "ja_stop", "stopwords", List.of())), "東京", "の", "大学");
             terms(r, new AnalyzeAction.Request().text("ぁッ").tokenizer("keyword")
@@ -182,7 +218,7 @@ public final class RegistryTest {
         }
         terms(r, new AnalyzeAction.Request().text("東京の大学").tokenizer("hayate_tokenizer")
                 .addTokenFilter("hayate_stop"), "東京", "大学");
-        System.out.println("Migration checks OK, official comparison: " + reference);
+        System.out.println("Migration checks OK, 20 token graphs, aliases: " + aliases);
     }
 
     private static void configured(AnalysisRegistry registry) throws Exception {

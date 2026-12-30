@@ -1,7 +1,9 @@
 package tech.sugishun.hayate;
 
+import java.io.IOException;
+import org.apache.lucene.analysis.TokenFilter;
 import org.apache.lucene.analysis.TokenStream;
-import org.apache.lucene.analysis.ja.JapaneseReadingFormFilter;
+import org.apache.lucene.analysis.tokenattributes.CharTermAttribute;
 import org.elasticsearch.plugin.Inject;
 import org.elasticsearch.plugin.NamedComponent;
 import org.elasticsearch.plugin.analysis.TokenFilterFactory;
@@ -29,7 +31,21 @@ public final class ReadingFormFactory implements TokenFilterFactory {
     }
 
     @Override public TokenStream create(TokenStream input) {
-        return hiragana ? Filters.hiragana(new JapaneseReadingFormFilter(input))
-                        : new JapaneseReadingFormFilter(input, romaji);
+        TokenStream stream = reading(input, romaji);
+        return hiragana ? Filters.hiragana(stream) : stream;
+    }
+
+    static TokenStream reading(TokenStream input, boolean romaji) {
+        return new TokenFilter(input) {
+            private final Morphology morphology = input.getAttribute(Morphology.class);
+            private final CharTermAttribute term = addAttribute(CharTermAttribute.class);
+
+            @Override public boolean incrementToken() throws IOException {
+                if (!input.incrementToken()) return false;
+                String kana = Romanization.reading(morphology, term.toString());
+                term.setEmpty().append(romaji ? Romanization.hepburn(kana) : kana);
+                return true;
+            }
+        };
     }
 }
