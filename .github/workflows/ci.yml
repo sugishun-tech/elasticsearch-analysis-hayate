@@ -5,6 +5,14 @@ on:
     tags: ['*']
   pull_request:
   workflow_dispatch:
+    inputs:
+      tag:
+        description: '公開する既存タグ（例 0.0.1）。空欄なら検証のみ'
+        required: false
+        type: string
+
+env:
+  RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || (github.event_name == 'push' && github.ref_type == 'tag' && github.ref_name) || '' }}
 
 permissions:
   contents: read
@@ -29,12 +37,17 @@ jobs:
       MAJOR: ${{ matrix.major }}
       ES_SHA512: ${{ matrix.sha512 }}
     steps:
+      - name: Validate tag syntax before checkout
+        if: env.RELEASE_TAG != ''
+        run: |
+          [[ "$RELEASE_TAG" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || github.sha }}
           persist-credentials: false
       - name: Check release tag
-        if: github.ref_type == 'tag'
-        run: python3 tools/check_tag.py "$GITHUB_REF_NAME"
+        if: env.RELEASE_TAG != ''
+        run: python3 tools/check_tag.py "$RELEASE_TAG"
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
@@ -69,7 +82,10 @@ jobs:
   release:
     name: Publish tested ZIPs
     needs: verify
-    if: github.event_name == 'push' && github.ref_type == 'tag'
+    if: (github.event_name == 'push' && github.ref_type == 'tag') || (github.event_name == 'workflow_dispatch' && inputs.tag != '')
+    concurrency:
+      group: publish-${{ inputs.tag || github.ref_name }}
+      cancel-in-progress: false
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -85,10 +101,34 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          set -euo pipefail
+          files=()
           for major in 8 9; do
-            file="analysis-hayate-${GITHUB_REF_NAME}-es${major}.zip"
+            file="analysis-hayate-${RELEASE_TAG}-es${major}.zip"
             test -s "$file"
             sha512sum -c "$file.sha512"
+            files+=("$file" "$file.sha512")
           done
-          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
-            --title "analysis-hayate $GITHUB_REF_NAME" --generate-notes ./*.zip ./*.sha512
+          export GH_REPO="$GITHUB_REPOSITORY"
+          if gh release view "$RELEASE_TAG" --json assets --jq '.assets[].name' > assets.txt; then
+            # Never silently replace a previously published binary.
+            missing=()
+            for file in "${files[@]}"; do
+              if grep -Fxq "$file" assets.txt; then
+                gh release download "$RELEASE_TAG" --pattern "$file" --dir existing
+                cmp "$file" "existing/$file"
+              else
+                missing+=("$file")
+              fi
+            done
+            if (( ${#missing[@]} )); then
+              gh release upload "$RELEASE_TAG" "${missing[@]}"
+            fi
+          else
+            gh release create "$RELEASE_TAG" --verify-tag --title "analysis-hayate $RELEASE_TAG" \
+              --generate-notes "${files[@]}"
+          fi
+          gh release view "$RELEASE_TAG" --json assets --jq '.assets[].name' > assets.txt
+          for file in "${files[@]}"; do
+            grep -Fx "$file" assets.txt
+          done

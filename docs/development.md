@@ -68,17 +68,24 @@ python3 tools/smoke.py "$ES_HOME" "$ZIP"
 
 [ワークフロー](../.github/workflows/ci.yml) は main への push、プルリクエスト、手動実行、タグの push で起動する。8.19.27 と 9.6.0 のジョブでビルド、C との照合、結合試験、使い捨てノードでの HTTP 試験を行う。
 
-リリースする場合は `VERSION`、README のファイル名、変更履歴を更新し、`VERSION` と一致する数字3組のタグを付ける。`v` は付けない。タグの push で両方の検査が成功した場合だけ、検査済みの ZIP 2個と SHA-512 ファイル2個を GitHub Releases に添付する。リリースジョブにだけリポジトリへの書き込み権限を指定した。
+### 既存タグの ZIP を公開する
 
-初回は空のリポジトリを用意し、ソース ZIP を展開したディレクトリから以下を実行する。
+[Actions → Build, test and release](https://github.com/sugishun-tech/elasticsearch-analysis-hayate/actions/workflows/ci.yml) で **Run workflow** を開く。ブランチを `main` にして、入力欄 `tag` に `0.0.1` を指定する。空欄なら検証だけを行う。CLI なら次のコマンドで実行できる。
 
 ```sh
-git init -b main
-git add .
-git commit -m "Release analysis-hayate 0.0.1"
-git remote add origin git@github.com:sugishun-tech/elasticsearch-analysis-hayate.git
-git tag -a 0.0.1 -m "analysis-hayate 0.0.1"
-git push --atomic -u origin main refs/tags/0.0.1
+gh workflow run ci.yml --ref main -f tag=0.0.1
+```
+
+指定したタグのソースを取得し、VERSION の一致と両系統の検査を確認してから ZIP 2個と SHA-512 2個を公開する。既存リリースでは不足分だけを追加し、同名ファイルの内容が違えば停止する。下書きの公開は GitHub 上で行う。main の push やその再実行だけではリリースしない。
+
+### 新しいバージョン
+
+VERSION と変更履歴を更新してコミットし、main の検証成功後にタグを push する。先頭に v を付けない。
+
+```sh
+version=$(cat VERSION)
+git tag -a "$version" -m "analysis-hayate $version"
+git push origin "refs/tags/$version"
 ```
 
 ## 更新と削除
