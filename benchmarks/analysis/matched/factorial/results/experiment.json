@@ -1,0 +1,578 @@
+{
+  "datasets": {
+    "kwdlc": {
+      "split": {
+        "corpus": "kwdlc",
+        "revision": "c6ae49d29eca4e1134c6676d682adf5ed6a25f5a",
+        "sources": {
+          "archive": {
+            "url": "https://codeload.github.com/ku-nlp/KWDLC/tar.gz/c6ae49d29eca4e1134c6676d682adf5ed6a25f5a",
+            "file": "KWDLC.tar.gz",
+            "sha256": "0aec50c1ae4e01258567cdd5edbc794e9885cd776603b05d7da5462dcda6b81f"
+          }
+        },
+        "splits": {
+          "train": {
+            "original": 12271,
+            "sentences": 12271,
+            "utf8_bytes": 1060331,
+            "documents": 3915,
+            "distinct": 12193,
+            "removed": {},
+            "tokens": 194489,
+            "sha256": {
+              "train.txt": "8315f434645ba7d60a0130720f7b259a07bc9b7ce357b015e4bca90192f7158f",
+              "train.jsonl": "d910c0953b6a255c34225366b323fcc97175eb111ed065e7445f769488f014a3",
+              "train.gold": "a95b9baf066131fc09ffd3a180dc2bb83e0738734710d3808a074e1797cf5d14",
+              "train.groups": "993a5ceffe6a5428f8de2dc885251ecd4286593b51ee025eb687f7e077488307"
+            }
+          },
+          "dev": {
+            "original": 1585,
+            "sentences": 1574,
+            "utf8_bytes": 129672,
+            "documents": 512,
+            "distinct": 1574,
+            "removed": {
+              "train": 7,
+              "duplicate": 4
+            },
+            "tokens": 22580,
+            "sha256": {
+              "dev.txt": "f2672c4dae077277bd08b3dfdf867f545e8d6e9c11dd72da8abf676ad992222d",
+              "dev.jsonl": "ab35050d6e13ebd30050ffd8efe15ad34fe4d94f68885e9120eab5b936ffb573",
+              "dev.gold": "1ea316a60e4c4267f2957c5c11924b76564d6ee81c2af58c30b9b08b4b68faca",
+              "dev.groups": "25a3c320b9d6cbe7659c7d174fe79a5e35f3f55f0739c92275379c9e3e81a8cb"
+            }
+          },
+          "test": {
+            "original": 2195,
+            "sentences": 2168,
+            "utf8_bytes": 194136,
+            "documents": 698,
+            "distinct": 2168,
+            "removed": {
+              "train": 20,
+              "duplicate": 7
+            },
+            "tokens": 35698,
+            "sha256": {
+              "test.txt": "209d94325e70be552585df28e01aab9e07ede504f2b0448b89fdb813d12e2073",
+              "test.jsonl": "c143924651b1834ecf0299cab380fe826981121b19f5a41f6105161c8775a761",
+              "test.gold": "bbbfd31cf281fa86ed90c66bcc5c1ea787b4c57ae2ed020943c7219904fa94db",
+              "test.groups": "1c840eeedeb25763abea02346c452fc91ba0d30a1226f78b5ee50cdf1736b860"
+            }
+          }
+        },
+        "lexicon": {
+          "source": "train",
+          "rows": 21168,
+          "surfaces": 19253,
+          "occurrences": 194391,
+          "excluded_occurrences": {
+            "surface_length": 98
+          },
+          "sha256": "bc2560dcee31cee60ea20507ff6b55028e55ab5a8586649cdc1d03e7d526ab9d"
+        }
+      },
+      "subsets": {
+        "p1-s317": {
+          "sentences": 123,
+          "sha256": "bea0c9271064c4b66af91c69693deb14973ba7687f5e95053993a4dde27ac7c9"
+        },
+        "p5-s317": {
+          "sentences": 614,
+          "sha256": "9b4a51f9c20e18ebe94d444d425c9742285329af1c079a2a46b8c2d170ef9ce3"
+        },
+        "p10-s317": {
+          "sentences": 1227,
+          "sha256": "0aca0ef103b394143bc9a82e8a3b69298973de2df00b007c8f06aba2efcb9f1b"
+        },
+        "p25-s317": {
+          "sentences": 3068,
+          "sha256": "44d927f6364781efa67b73877ff99e1f5ede80123300f838fadb07f86a6e90c8"
+        },
+        "p50-s317": {
+          "sentences": 6136,
+          "sha256": "9dbc450e54efd3a13aad0a17691c14feb3df9e1c6f8cecf03599d10fffea0a77"
+        },
+        "p100-s317": {
+          "sentences": 12271,
+          "sha256": "44191a68b1f70f7a823d974c0d4c1d1cf913a894b60c085a45d17c4a5b6f65ba"
+        },
+        "p1-s318": {
+          "sentences": 123,
+          "sha256": "77946454b06cbcadfac972d266b653e2d1c2d1528adf6b98715a79d645b44868"
+        },
+        "p5-s318": {
+          "sentences": 614,
+          "sha256": "6129d7590c5b3210f556703a07ee154737bfcb41adc97f01c729f07da2d59e40"
+        },
+        "p10-s318": {
+          "sentences": 1227,
+          "sha256": "766e9ed4856067d936515e4b1715baf7580b556d4f1748643c11915c92b6b914"
+        },
+        "p25-s318": {
+          "sentences": 3068,
+          "sha256": "ed2a6b22bcff15bc4af45d7495bac42d2c7ee0cedd090718cf878cf8c93e06bc"
+        },
+        "p50-s318": {
+          "sentences": 6136,
+          "sha256": "66747c39d645a826ba86aaec3c45dfef1902b020e9901c6f54ccdaaa5e36f218"
+        },
+        "p100-s318": {
+          "sentences": 12271,
+          "sha256": "4967bba52228d22bcac82a7770eaaa029eeecbf94eb114f9e31de5b35d46a840"
+        },
+        "p1-s319": {
+          "sentences": 123,
+          "sha256": "3c4939ddf3203afd9d79dcd1188fe8170ffdad3f44e21317d8bad21c38f5e5de"
+        },
+        "p5-s319": {
+          "sentences": 614,
+          "sha256": "d97150dff6143294edf5277ea678295c9379b70ea5149444aa13ccb3f64b06f0"
+        },
+        "p10-s319": {
+          "sentences": 1227,
+          "sha256": "07b7390a6619cd0a964ee51c14f4f81938909a5087ddb7be7b8e74dd20510375"
+        },
+        "p25-s319": {
+          "sentences": 3068,
+          "sha256": "3e35374b3578fee863bc36bec6a2e2933e23617087dafb43fadf4967224c0cd8"
+        },
+        "p50-s319": {
+          "sentences": 6136,
+          "sha256": "11f93e91817ed4cdad6e815c60af1b2fb4dde44c64baae5d2f0957fc83a43df3"
+        },
+        "p100-s319": {
+          "sentences": 12271,
+          "sha256": "3e9739d99e0e1cf48171a841ede8d7377f4aecfcacd422f8c9cde080dcd85fb3"
+        },
+        "p1-s320": {
+          "sentences": 123,
+          "sha256": "bb25a5e6a89e5cfd1cca0ff31b9f95ad3f95f8f912b819969849e3bbe89b4f7c"
+        },
+        "p5-s320": {
+          "sentences": 614,
+          "sha256": "b328e0e6390a1fa993883498912c2620f18fbae1832fa9757f448f7648367c7d"
+        },
+        "p10-s320": {
+          "sentences": 1227,
+          "sha256": "f658728480153cb1e40203adcd21aba44af2cdf7fa2b898dc2fd45734e13b700"
+        },
+        "p25-s320": {
+          "sentences": 3068,
+          "sha256": "edc81890537f9e21d21ab5059236515ee2bd358e6134d85b95025f5cfb895810"
+        },
+        "p50-s320": {
+          "sentences": 6136,
+          "sha256": "5f57a4a6b0df696199557512fc7459f5fc61193fc9608161360630feb1113eb1"
+        },
+        "p100-s320": {
+          "sentences": 12271,
+          "sha256": "796a23b5e01d0a18931e18ab127a20a461c17560880cc130b4cbe4ce55878699"
+        },
+        "p1-s321": {
+          "sentences": 123,
+          "sha256": "396579964a1801fbf93d3f0a2a7df9cde412539715f582e4cd51d301e636330e"
+        },
+        "p5-s321": {
+          "sentences": 614,
+          "sha256": "2f16f3e7b0d5f45315f2355002bdde9f09d29617610d6bc8df2084940f45bc35"
+        },
+        "p10-s321": {
+          "sentences": 1227,
+          "sha256": "f4e8a10f518657e8d48ef11c2742bfa0623046b84173bc4635ccad9991ac9a77"
+        },
+        "p25-s321": {
+          "sentences": 3068,
+          "sha256": "97c360f052ab6af2af61e1429d455da64d0c19414d55e0ad242fe217cfb4286b"
+        },
+        "p50-s321": {
+          "sentences": 6136,
+          "sha256": "cc57f864291baef2914d1d81dbdeba0f82d13f8101fb9f1cc24ef01003ddb883"
+        },
+        "p100-s321": {
+          "sentences": 12271,
+          "sha256": "16842608a38a92cd40b0541395d8a34cf60d6488205cabbadc37d702e8f290e8"
+        }
+      },
+      "tune": {
+        "h": {
+          "candidates": [
+            {
+              "f1": 0.9002908079403211,
+              "gold": 19469,
+              "hit": 17801,
+              "pred": 20076,
+              "value": 0.018
+            },
+            {
+              "f1": 0.8955615553480861,
+              "gold": 19469,
+              "hit": 17746,
+              "pred": 20162,
+              "value": 0.18
+            }
+          ],
+          "selected": 0.018
+        },
+        "k": {
+          "candidates": [
+            {
+              "f1": 0.5823033331845968,
+              "gold": 19469,
+              "hit": 13050,
+              "pred": 25353,
+              "value": 0.1
+            },
+            {
+              "f1": 0.581981498860437,
+              "gold": 19469,
+              "hit": 13023,
+              "pred": 25285,
+              "value": 1.0
+            }
+          ],
+          "selected": 0.1
+        }
+      }
+    },
+    "gsd": {
+      "split": {
+        "corpus": "gsd",
+        "revision": "33e7310b58308e85fd2b33a2fc3ef3e434f821c7",
+        "sources": {
+          "train": {
+            "url": "https://raw.githubusercontent.com/UniversalDependencies/UD_Japanese-GSD/33e7310b58308e85fd2b33a2fc3ef3e434f821c7/ja_gsd-ud-train.conllu",
+            "file": "ja_gsd-ud-train.conllu",
+            "sha256": "99f67fd88257e7cfe81d81c4b8ee98aff85fc22bb525d907475a2856c8cfa9f3"
+          },
+          "dev": {
+            "url": "https://raw.githubusercontent.com/UniversalDependencies/UD_Japanese-GSD/33e7310b58308e85fd2b33a2fc3ef3e434f821c7/ja_gsd-ud-dev.conllu",
+            "file": "ja_gsd-ud-dev.conllu",
+            "sha256": "18d266e29336ef619787a928d89d20f2e64188be70d5b37829e3aadc5bb6b841"
+          },
+          "test": {
+            "url": "https://raw.githubusercontent.com/UniversalDependencies/UD_Japanese-GSD/33e7310b58308e85fd2b33a2fc3ef3e434f821c7/ja_gsd-ud-test.conllu",
+            "file": "ja_gsd-ud-test.conllu",
+            "sha256": "5f50ee6ed45c7ebda3787e593eaf5e9a225f25e53f6b4b32df778031862c843f"
+          }
+        },
+        "splits": {
+          "train": {
+            "original": 7050,
+            "sentences": 7050,
+            "utf8_bytes": 802576,
+            "documents": 7050,
+            "distinct": 7050,
+            "removed": {},
+            "tokens": 168333,
+            "sha256": {
+              "train.txt": "d531a421d2d569f0024dfbac285c6d101df547fa8d6a114dcfc9be8021d30590",
+              "train.jsonl": "3943bfcdae44cf20584d900b26537f2f558a4026dbfda4a5bc3210b5176a5429",
+              "train.gold": "d4202f4e129caa3bf1a537ac96244dbc2868a9a043b26945c681deb1584ef63c",
+              "train.groups": "260c6e459674186e1882376ce541a9ab58d263b17cc1b4c66ce361e80cd8797d"
+            }
+          },
+          "dev": {
+            "original": 507,
+            "sentences": 507,
+            "utf8_bytes": 58438,
+            "documents": 507,
+            "distinct": 507,
+            "removed": {},
+            "tokens": 12287,
+            "sha256": {
+              "dev.txt": "bb1bff4ff07680cf8bc117d86725596a61c86a0ede04da8f9fa204f5796a3ff0",
+              "dev.jsonl": "1868ed988c167c6423d1613f5deea21a161be726180df905b6969f54614a66f0",
+              "dev.gold": "0afe5b91dd6968ad3d990ed8b034dd0f09c657b72afaa92984d125cc39ebe17d",
+              "dev.groups": "cef7c39724d3b9751480bbff29c328029e7030973905814d6db476691586a682"
+            }
+          },
+          "test": {
+            "original": 543,
+            "sentences": 543,
+            "utf8_bytes": 62260,
+            "documents": 543,
+            "distinct": 543,
+            "removed": {},
+            "tokens": 13034,
+            "sha256": {
+              "test.txt": "ecc085aac12c61edadec0d10b4b26658aac920a2ccd03b6e65102d1605b194d3",
+              "test.jsonl": "b59a9f7f5fed72a8e786ccf973341ce64a227e7963842db3ed97111966de8af2",
+              "test.gold": "dbb7e477889709aeebc305702737c6bd6e65c4575267488a70af1a5bfd18e2a7",
+              "test.groups": "efc0f104a5809132390f669e68d222ead75ecf8ad3a0073a1b76c43501bd67f9"
+            }
+          }
+        },
+        "lexicon": {
+          "source": "train",
+          "rows": 22392,
+          "surfaces": 20089,
+          "occurrences": 167124,
+          "excluded_occurrences": {
+            "space_or_delimiter": 1110,
+            "surface_length": 99
+          },
+          "sha256": "dabcadb4f3b0dbf53fc44cac707ba863e8f81cc922e7ebc83f9e6972b0aec22c"
+        }
+      },
+      "subsets": {
+        "p1-s317": {
+          "sentences": 71,
+          "sha256": "fdf9863c17ae28ca9028f3a72063c417995ecdcb1381ca76362e114edbd160ea"
+        },
+        "p5-s317": {
+          "sentences": 353,
+          "sha256": "f23d82a5498a5331634d8ba0078b2a6c48e0a5a560c407c8fbdddc9c87ae6663"
+        },
+        "p10-s317": {
+          "sentences": 705,
+          "sha256": "0b90cfe9448cb645498b03765401d34f30ee244b066cb1fcd5cbc6a41f5996fa"
+        },
+        "p25-s317": {
+          "sentences": 1763,
+          "sha256": "88721779fa5152ed5c8feca7d7b84833b642833db56bb14d2d7080e8d92adfef"
+        },
+        "p50-s317": {
+          "sentences": 3525,
+          "sha256": "654cae8341a217c5d845dd5b67d26d292c80d3f06c01fcbf1a80c63d28b6c52f"
+        },
+        "p100-s317": {
+          "sentences": 7050,
+          "sha256": "c2098645cbad8f068594871e88df7957077e3e7b7d5b1dd013e3d5267cdbedae"
+        },
+        "p1-s318": {
+          "sentences": 71,
+          "sha256": "ff1be6144b16d17163f50041515e31e7908a77f05dd8c6ac096dcbf21f1c95db"
+        },
+        "p5-s318": {
+          "sentences": 353,
+          "sha256": "f1db178b694474d31083dc0ee014d66814322185016a92b767177c1a84817683"
+        },
+        "p10-s318": {
+          "sentences": 705,
+          "sha256": "cbfbdd1ef348054450af2bc8bc027958817e9b84cce3eea3db7bedf059d8c1c4"
+        },
+        "p25-s318": {
+          "sentences": 1763,
+          "sha256": "b8943c0e983ab3b8656f52195dc9266965831f9e58258a8824d86ec2c03e21e9"
+        },
+        "p50-s318": {
+          "sentences": 3525,
+          "sha256": "f667ef90329c33dfb053b05104916a30d895816fedd5d5c175d3a29f143ad038"
+        },
+        "p100-s318": {
+          "sentences": 7050,
+          "sha256": "3da0be2a9abf699b63ce711ade2886447d902cd6779370960a47ee58be7a80f8"
+        },
+        "p1-s319": {
+          "sentences": 71,
+          "sha256": "62bed69f02ce4236fee1db52c66354093669790eabfe016e08b2f3d75be21208"
+        },
+        "p5-s319": {
+          "sentences": 353,
+          "sha256": "dbbe2cef69e879a29ba1d13b54159689c4be746e417d46d0e69f776989cca4bf"
+        },
+        "p10-s319": {
+          "sentences": 705,
+          "sha256": "6277022e9f67a46f195ff41e205f0b9294ed768dd9fb8d7f0d7d69690304a09e"
+        },
+        "p25-s319": {
+          "sentences": 1763,
+          "sha256": "414a18d61b40303b0abb54ee5efe34bca000ea39f11445ffb6428d260adb5865"
+        },
+        "p50-s319": {
+          "sentences": 3525,
+          "sha256": "577fe49f81a1a24dabcaaa60a37f2cfe86449aa466c8ebe594b4cf0778aeec77"
+        },
+        "p100-s319": {
+          "sentences": 7050,
+          "sha256": "49e21bb2506412c4418e84a6153db65bea95b1a626ba2369e8a704505e1b0c00"
+        },
+        "p1-s320": {
+          "sentences": 71,
+          "sha256": "b5a8a8d75aa6f1d833c77dfef5924d17583619bc1e6aaede78ffb0c0cf7eb659"
+        },
+        "p5-s320": {
+          "sentences": 353,
+          "sha256": "3c4871377f29140171e2cf3e911010728bbced346827496f4f474657f33816cf"
+        },
+        "p10-s320": {
+          "sentences": 705,
+          "sha256": "92027424d42a395ff8edf789c034eafa338af32034822944013cdd82bdfd0186"
+        },
+        "p25-s320": {
+          "sentences": 1763,
+          "sha256": "d27a06d341e8b3a0b1dac33bbaf9fd52aa96b7073fce5b36fce16c393fb7431d"
+        },
+        "p50-s320": {
+          "sentences": 3525,
+          "sha256": "a46c20389e5d307044255dd7f4ca50f802eccb92b096c0523e6ca2c6bb74d65c"
+        },
+        "p100-s320": {
+          "sentences": 7050,
+          "sha256": "ec09f4d47d10ecc903cc225b638632286d41450d5aedb0a1202ef98df6ee30cd"
+        },
+        "p1-s321": {
+          "sentences": 71,
+          "sha256": "6dba4120e552aabb1f087a3d0373af33ab74eb9dd4065643d82284e3b2944610"
+        },
+        "p5-s321": {
+          "sentences": 353,
+          "sha256": "d8862f40a553a1907d1762394c6fd1f7156dfa5998a156ab3cc6bd77a60b3743"
+        },
+        "p10-s321": {
+          "sentences": 705,
+          "sha256": "303739142894f185dac0d18976b87166853c18ff1db769e8b28cd00efbd09e37"
+        },
+        "p25-s321": {
+          "sentences": 1763,
+          "sha256": "82629c26a091f422c0d09902f9a0d5a9d456676fb74ec2c66c91c8541fe2cf70"
+        },
+        "p50-s321": {
+          "sentences": 3525,
+          "sha256": "e9c0135d71b157d800734c156ccf5127e4014c2ddfc70b50ad820b9e43b20e5e"
+        },
+        "p100-s321": {
+          "sentences": 7050,
+          "sha256": "b0bcf0c6492cb0c32a1fd0fd54d04b838d6cc32ab7a843632b8e9a1cb7bf5a26"
+        }
+      },
+      "tune": {
+        "h": {
+          "candidates": [
+            {
+              "f1": 0.9379429402144285,
+              "gold": 11039,
+              "hit": 10323,
+              "pred": 10973,
+              "value": 0.018
+            },
+            {
+              "f1": 0.9389573201218127,
+              "gold": 11039,
+              "hit": 10329,
+              "pred": 10962,
+              "value": 0.18
+            }
+          ],
+          "selected": 0.18
+        },
+        "k": {
+          "candidates": [
+            {
+              "f1": 0.5853308339648228,
+              "gold": 11039,
+              "hit": 7338,
+              "pred": 14034,
+              "value": 0.1
+            },
+            {
+              "f1": 0.5821712550445519,
+              "gold": 11039,
+              "hit": 7285,
+              "pred": 13988,
+              "value": 1.0
+            }
+          ],
+          "selected": 0.1
+        }
+      }
+    }
+  },
+  "dictionaries": {
+    "10000": "bcfb518158fb0946ace3ce7729f269b55e0f11cc299c71bce3cbac4df967be11",
+    "20000": "f7dc2b6636dfe679ba9039f69cbebf9f982bdfb2f0c546ab479362185336b5d0",
+    "50000": "bd2bb670f7798ac910d1e40b3e6d281beea6cc756d45271b67921241ff6ce62a",
+    "100000": "cbc2482b7661e0b7da4466afb66f92bc7fd94c62c216e034618bde7f729bf6e0",
+    "300000": "9441536c05acc885d3793be897e75a5952dbb3c419b9cce0c670efdb431d9fdc",
+    "700000": "33a1c896576328f1b88f1e32c9d0d94a3610552742531aabaf4e01334c6f1e18"
+  },
+  "juman_sha256": "eaf216758edee9a159bc3d02507007318686b9537943268c4565cc1f9ef07f15",
+  "queries": 32,
+  "documents": 3198,
+  "retrieval": {
+    "docs.txt": {
+      "sha256": "2d78bac168c1d84a5f091bd9bbb7e0b6f546ed16c819a3467fd087b2e2f6256e",
+      "bytes": 86983481
+    },
+    "queries.txt": {
+      "sha256": "9b08a32f5b18c16935901f048bd1f460504f60852e86b90e3cd2487fed836bdb",
+      "bytes": 253026
+    },
+    "qrels.tsv": {
+      "sha256": "a1fbb147decbaa618c70052a9523d3c0160ea2de6314a95148a5da04ab6ea116",
+      "bytes": 2094425
+    }
+  },
+  "lucene_ja": "47f064ee0259e7c9b3f460e65a8f905730eadea351b50e57d6f4faa822edfcf4",
+  "threads": 1,
+  "vm": [
+    "-Xms128m",
+    "-Xmx384m",
+    "-XX:+UseSerialGC",
+    "-XX:ActiveProcessorCount=1"
+  ],
+  "cpu": "INTEL(R) XEON(R) PLATINUM 8573C",
+  "host": "Linux 6.18.64 x86_64",
+  "python": "3.12.16",
+  "trainer": "af1e50c1064272171cc37998bf6f328e123002e5",
+  "numpy": "2.3.5",
+  "pyarrow": "25.0.1",
+  "cc": "cc (Debian 14.2.0-19) 14.2.0",
+  "distribution": "elasticsearch-9.6.0",
+  "lucene": "10.5.2",
+  "plugin_sha512": "1fd8a11196611afdce3934ec2371f086678c62e6848b3607a6702769a3e16b0fdf96aaa9335998fab9765f10a094489aff58f2d420dfd8872e123d8bbcb12dbf",
+  "full_search": true,
+  "isolated": true,
+  "analyzer_sources": {
+    "src/main/java/tech/sugishun/hayate/AnalysisFiles.java": "c148c14b79b3ab98d4667ff8abfdcb433c9b1adf97cc884df616eb999addeea2",
+    "src/main/java/tech/sugishun/hayate/BaseFormFactory.java": "9d265137f6873772aaa06d3bfa96ecb85841091efe5db735885650b5b0f85d01",
+    "src/main/java/tech/sugishun/hayate/Boundary.java": "14238feb1aa718b9bb3080bd30cbe45cb30a40c2dd602e6a7dfc1123e26726a4",
+    "src/main/java/tech/sugishun/hayate/CompletionAnalyzerFactory.java": "4ff231b31b1be4a7b0aebb1a2361e39a7921844a7fd5c0f800214b1e9f299776",
+    "src/main/java/tech/sugishun/hayate/CompletionFilter.java": "057a7af19bced14c1304e6e87a18df1a8e87c228e58e28c1bb3799d3b153b605",
+    "src/main/java/tech/sugishun/hayate/CompletionFilterFactory.java": "a3db40ed2fe8f9feb7d85491410733406965d8e9551c300c7e2d98a6ba268ea5",
+    "src/main/java/tech/sugishun/hayate/Compounds.java": "b926a7d7c5ddf144665ffa14c10a9c26baeecf9235255b64800cef881d22ca93",
+    "src/main/java/tech/sugishun/hayate/Engine.java": "e04ae5382e9cec8afbbcd99fad07538fa41e61cbf6d76632cac9d4eb883f2077",
+    "src/main/java/tech/sugishun/hayate/Filters.java": "672574c25f402b9197cbec89e517cab6bd672dbf8f0c91262beecbaa235ea52b",
+    "src/main/java/tech/sugishun/hayate/HayateAnalyzerFactory.java": "b5967475c44859906574ce47830bcd78372bb838d8f1056cb50a6d069637b51a",
+    "src/main/java/tech/sugishun/hayate/HayateSettings.java": "ccb3af554594b0ce6f925684dc5c6d908b702c2759a3b9e80aea11967fdc210b",
+    "src/main/java/tech/sugishun/hayate/HayateTokenizer.java": "34ac769facb7de1b0a453e2952ca60eb6dab8852fd6b4d5bced11e3f904a62e8",
+    "src/main/java/tech/sugishun/hayate/HayateTokenizerFactory.java": "1c9e241bfc6bdccf0452cdd72bc03f0b215209334d5a8fc360930f9fe1dd031b",
+    "src/main/java/tech/sugishun/hayate/HiraganaUppercaseFactory.java": "bf1debc8a26c512ec329397ae1ccd199f678a959c8c760f3dc54c3cc634f27d6",
+    "src/main/java/tech/sugishun/hayate/IterationMarkFactory.java": "d508237d46376c57b93024ba023d5f72677ec290d264bbda8d84ae809fa61882",
+    "src/main/java/tech/sugishun/hayate/IterationMarks.java": "089f37ba6ef43c633b390b39a455ff9ddb2fe4907b9804e06b2eaad906e5c712",
+    "src/main/java/tech/sugishun/hayate/JaStopFactory.java": "efdf41b3fbfd050971835d37d8b5e061542d887824e4e512ed1827bef53668c3",
+    "src/main/java/tech/sugishun/hayate/Kana.java": "57fb62227a587ad4903e1830b13bb051ed8b43fc3540d29ed1230e5ef8577a11",
+    "src/main/java/tech/sugishun/hayate/KatakanaUppercaseFactory.java": "80373f0c45fe866005c47825814a974b79592448d882225abad9f48d2098f39c",
+    "src/main/java/tech/sugishun/hayate/KeyFactory.java": "c0a167b4886572ff45676e47340d36497c0bf00ad3e2420cccdbc1a2d65a694e",
+    "src/main/java/tech/sugishun/hayate/Morphology.java": "daa184265a257ffb254c56d84dcdd1555734e99c17e2f461b37b6376bfdf941a",
+    "src/main/java/tech/sugishun/hayate/MorphologyImpl.java": "cbe16b462c62b48f7dd0e0b1a0bb1c76f64fbdb9d60ec92882ce165aff11f7cc",
+    "src/main/java/tech/sugishun/hayate/NBest.java": "6d42296d3a1433326a85391471e1c2355403a1a8d245b08b0fc3758e468d4a62",
+    "src/main/java/tech/sugishun/hayate/NumberFactory.java": "c2170df02dfa6d100f2faad3653d8c30284ba329106a347cdcbc24c425e52d79",
+    "src/main/java/tech/sugishun/hayate/Numerals.java": "5083b14e14fd144bd48ed1aab693998a799b352c868fe70275f948150905c2da",
+    "src/main/java/tech/sugishun/hayate/PartOfSpeechFactory.java": "97a18b168d1c5033c0f834f2834b942b5355b86e89524c58a7e800f82a1680b8",
+    "src/main/java/tech/sugishun/hayate/PosTags.java": "0808b2eea1daeb97818fa6993d9681269fe24685b92d5ee1678d2c47e07c24a5",
+    "src/main/java/tech/sugishun/hayate/ReadingFormFactory.java": "4897516886c102d4b7f71e988eec8319d5971402fbfafd7bd41aa7f2e4732530",
+    "src/main/java/tech/sugishun/hayate/Romanization.java": "032cc07db5e72ac02ea1652ac6dfbcaa814d98cff17a96e81362016375cd3d06",
+    "src/main/java/tech/sugishun/hayate/SmallKanaFilter.java": "1d8e880ba51cc3cd2631384f4e420e66c0398094407d78988edaefe8f6cdd454",
+    "src/main/java/tech/sugishun/hayate/Spans.java": "26144f8e3c895953e380659b0ad20f410f01d703ce1518f861be02a5b194e3fa",
+    "src/main/java/tech/sugishun/hayate/StemmerFactory.java": "a16fc48c0352eefd9955ed837ed3fbd1d7a549b042587bbd875850ea5f471b14",
+    "src/main/java/tech/sugishun/hayate/StopFactory.java": "9950e4a7c8d215c47d6c0abba2d345f22a46201d6a42dcfd5f06f4109a33a443",
+    "src/main/java/tech/sugishun/hayate/Tags.java": "a0441d8b849c4deacad4ef802f43118e01aeabe3e22fc0ba32f76b3e028a2678",
+    "src/main/java/tech/sugishun/hayate/UserDictionary.java": "fc449278baba9b70b42f5368b2c5804cea80e8a5d40a708fb1b688219fa54fbe",
+    "src/main/java/tech/sugishun/hayate/WidthAnalyzer.java": "4bda800fdb3f7f473802683a43f614a09e37fdb2c784fc8e8ccc5c342ed5c934"
+  },
+  "lexicon_note": "The split.lexicon statistics describe the unused train-only baseline.",
+  "runtime": {
+    "es_sha256": "3645c49a02c36ff6e48dd60da2742d3e21f52fe7159d66b6a6d07611c7e66c26",
+    "jdk": [
+      "openjdk version \"27.0.1.1\" 2026-11-17",
+      "OpenJDK Runtime Environment (build 27.0.1.1+4-22)",
+      "OpenJDK 64-Bit Server VM (build 27.0.1.1+4-22, mixed mode, sharing)"
+    ],
+    "lucene_sha256": "39210e1024da5c31d1ad7571d622ebb122a8c4e23ff42e9bc380124973d8c635"
+  }
+}
