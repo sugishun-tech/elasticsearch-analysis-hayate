@@ -14,5 +14,12 @@ Leads Corpus (KWDLC). The corpus and the training sentences are not included.
 https://github.com/ku-nlp/KWDLC/tree/c6ae49d29eca4e1134c6676d682adf5ed6a25f5a
 https://github.com/sugishun-tech/hayate/blob/0.5.0/NOTICE.md
 
+The ipadic and unidic pairs are from Hayate 0.7.0. Both use
+UD Japanese-GSD r2.19 for training. The new model contributions are
+distributed under CC BY-SA 4.0. Separate dictionary terms apply to
+IPADIC and UniDic 2.1.2 (BSD option). See licenses/extra/MODELS.txt
+and the accompanying notices, terms, credits and disclaimers.
+https://github.com/sugishun-tech/hayate/tree/0.7.0
+
 Elasticsearch, Lucene core and analysis-common are provided by the host.
-The plugin JAR bundles Hayate classes, the two models and their manifest.
+The plugin JAR bundles Hayate classes, three model pairs and their respective manifests.

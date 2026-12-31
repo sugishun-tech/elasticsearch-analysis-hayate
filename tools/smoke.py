@@ -88,6 +88,36 @@ def wait_for_node(process, logs):
     raise RuntimeError(f"Elasticsearch did not become ready within 180 seconds ({last})")
 
 
+def model_test(base):
+    index = "/hayate-models"
+    expected = {
+        "juman": ["東京", "で", "働いた", "。", "C++"],
+        "ipadic": ["東京", "で", "働い", "た", "。", "C++"],
+        "unidic": ["東京", "で", "働い", "た", "。", "C", "+", "+"],
+    }
+    names = list(expected)
+    request(base, index, {
+        "settings": {
+            "number_of_shards": 1, "number_of_replicas": 0,
+            "analysis": {
+                "tokenizer": {name: {"type": TOKENIZER, "model": name, "mode": "raw"} for name in names},
+                "analyzer": {name: {"type": "custom", "tokenizer": name} for name in names},
+            },
+        },
+        "mappings": {"properties": {name: {"type": "text", "analyzer": name} for name in names}},
+    }, method="PUT")
+    text = "東京で働いた。C++"
+    for name in names + names[::-1]:
+        tokens = request(base, index + "/_analyze", {"field": name, "text": text})["tokens"]
+        require([t["token"] for t in tokens] == expected[name], f"Wrong model {name}: {tokens}")
+    request(base, index + "/_doc/1?refresh=true", dict.fromkeys(names, text), method="PUT")
+    for name in names:
+        for term in ("働いた", "働い", "C++", "C"):
+            hits = request(base, index + "/_count", {"query": {"term": {name: term}}})["count"]
+            require(hits == int(term in expected[name]), f"Unexpected posting {name} {term}: {hits}")
+    print("All three models passed per-field analysis and posting checks", flush=True)
+
+
 def exercise(base):
     info = request(base, "/")
     print(f"Testing Elasticsearch {info['version']['number']} on {base}", flush=True)
@@ -139,6 +169,7 @@ def exercise(base):
     require(verb["baseForm"] == "働く" and verb["reading"] == "はたらいた" and verb["partOfSpeech"] == "動詞",
             f"Morphology: {verb}")
 
+    model_test(base)
     index = "/hayate-smoke"
     request(base, index, {
         "settings": {"number_of_shards": 1, "number_of_replicas": 0},

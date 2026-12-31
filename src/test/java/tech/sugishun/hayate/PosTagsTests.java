@@ -9,7 +9,7 @@ final class PosTagsTests {
     private PosTagsTests() {}
 
     private static void removed(String text, Set<String> stop, String... expected) {
-        List<String> removed = Arrays.stream(Engine.INSTANCE.analyze(text, UserDictionary.EMPTY))
+        List<String> removed = Arrays.stream(Engine.Model.JUMAN.engine().analyze(text, UserDictionary.EMPTY))
                 .filter(t -> PosTags.matches(t.tag(), stop)).map(Engine.Token::surface).toList();
         if (!removed.equals(List.of(expected)))
             throw new AssertionError(stop + " on " + text + " removed " + removed + ", expected " + List.of(expected));
@@ -32,6 +32,11 @@ final class PosTagsTests {
         removed("日本の東京都の３人", Set.of("助詞-連体化", "名詞-数", "名詞-接尾-助数詞"), "の", "の", "３", "人");
         removed("「東京」、大阪！", Set.of("記号-括弧開", "記号-読点"), "「", "、");
         removed(sentence, Set.of());
+        var uniMark = new Tags.Tag("。", "補助記号", "。", "*", "*", false, "句点");
+        var ipaLetter = new Tags.Tag("Ｃ", "記号", "しー", "*", "*", false, "アルファベット");
+        if (!PosTags.matches(uniMark, PosTags.defaults()) || PosTags.matches(ipaLetter, PosTags.defaults())
+                || !PosTags.matches(ipaLetter, Set.of("記号-アルファベット")))
+            throw new AssertionError("Symbol handling across models");
         var custom = new Tags.Tag("求人", "名詞-専門用語", "キュウジン", "*", "*", false);
         if (!PosTags.matches(custom, Set.of("名詞-専門用語")) || PosTags.matches(custom, Set.of("名詞-一般")))
             throw new AssertionError("Custom POS labels must be matched literally");

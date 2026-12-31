@@ -32,4 +32,4 @@ POST /_analyze
 { "tokenizer": "hayate_tokenizer", "text": "すもももももももものうち" }
 ```
 
-[設定・辞書・検索例](docs/analysis.md) ・ [更新・ビルド・検証](docs/development.md) ・ [ベンチマーク](benchmarks/analysis/README.md)
+[モデル選択（juman・ipadic・unidic）](docs/analysis.md#モデルを選ぶ) ・ [設定・辞書・検索例](docs/analysis.md) ・ [更新・ビルド・検証](docs/development.md) ・ [ベンチマーク](benchmarks/analysis/README.md)

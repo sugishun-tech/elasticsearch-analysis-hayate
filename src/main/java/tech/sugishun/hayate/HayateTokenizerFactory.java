@@ -13,6 +13,7 @@ public final class HayateTokenizerFactory implements TokenizerFactory {
     private final UserDictionary dictionary;
     private final boolean discardPunctuation, discardCompound;
     private final Mode mode;
+    private final Engine.Model model;
     private final NBest nbest;
 
     @Inject
@@ -21,6 +22,7 @@ public final class HayateTokenizerFactory implements TokenizerFactory {
     }
 
     HayateTokenizerFactory(HayateSettings settings, boolean analyzer, boolean completion) {
+        model = Engine.Model.parse(settings.model());
         String name = settings.mode();
         try {
             mode = completion ? Mode.NORMAL : name.isEmpty() ? Mode.SEARCH : Mode.valueOf(name.toUpperCase(Locale.ROOT));
@@ -36,11 +38,11 @@ public final class HayateTokenizerFactory implements TokenizerFactory {
         discardCompound = analyzer || settings.discardCompound();
         if (settings.nbestCost() < -1) throw new IllegalArgumentException("nbest_cost must be >= -1");
         nbest = settings.nbestCost() > 0 || !settings.nbestExamples().isEmpty()
-            ? new NBest(settings, dictionary, mode, discardCompound) : null;
+            ? new NBest(model.engine(), settings, dictionary, mode, discardCompound) : null;
     }
 
     @Override
     public Tokenizer create() {
-        return new HayateTokenizer(dictionary, discardPunctuation, mode, discardCompound, nbest);
+        return new HayateTokenizer(model.engine(), dictionary, discardPunctuation, mode, discardCompound, nbest);
     }
 }

@@ -1,9 +1,10 @@
-"""The two resources shared by the runtime, custom builds and matched benchmarks."""
+"""Package each model as a verified boundary/tag pair with its own manifest."""
 from hashlib import sha256
 from pathlib import Path
 
 MODELS = {"refine.bin": b"HPLEX002", "tags.bin": b"HTAG0001"}
 MANIFEST = "models.properties"
+EXTRA_MODELS = ("ipadic", "unidic")
 
 
 def resources(directory: Path, *, verify=True):
@@ -28,4 +29,13 @@ def resources(directory: Path, *, verify=True):
         result[name] = data
         metadata.append(f"{name}.size={len(data)}\n{name}.sha256={digest}\n")
     result[MANIFEST] = "".join(metadata).encode("ascii")
+    return result
+
+
+def bundled(directory: Path, custom=None):
+    """Keep the original resource paths for JUMAN and --models replacements."""
+    result = resources(custom or directory)
+    for name in EXTRA_MODELS:
+        for filename, data in resources(directory / name).items():
+            result[f"{name}/{filename}"] = data
     return result

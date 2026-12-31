@@ -9,9 +9,32 @@ import java.util.HexFormat;
 import java.util.Map;
 import java.util.Properties;
 
-/** One immutable set of Hayate model tables per plugin class loader. */
+/** One immutable pair of boundary and tag tables per model in the plugin class loader. */
 final class Engine {
-    static final Engine INSTANCE = new Engine();
+    enum Model {
+        JUMAN(""), IPADIC("ipadic/"), UNIDIC("unidic/");
+
+        private final String prefix;
+        private Engine loaded;
+
+        Model(String prefix) { this.prefix = prefix; }
+
+        static Model parse(String name) {
+            return switch (name) {
+                case "juman" -> JUMAN;
+                case "ipadic" -> IPADIC;
+                case "unidic" -> UNIDIC;
+                default -> throw new IllegalArgumentException("model must be juman, ipadic or unidic");
+            };
+        }
+
+        // At tokenizer creation, never on the per-token path. Each model has its own lock.
+        synchronized Engine engine() {
+            if (loaded == null) loaded = new Engine(prefix);
+            return loaded;
+        }
+    }
+
     private final Boundary boundary;
     private final Tags tags;
 
@@ -21,29 +44,35 @@ final class Engine {
         }
     }
 
-    private Engine() {
+    // The factorial benchmark injects a fresh pair without changing the shared models.
+    Engine(byte[] refine, byte[] labels) {
+        boundary = new Boundary(refine);
+        tags = new Tags(labels);
+    }
+
+    private Engine(String prefix) {
         Properties models = new Properties();
-        try (InputStream in = Engine.class.getResourceAsStream("models.properties")) {
-            if (in == null) throw new IOException("Missing bundled model manifest");
+        try (InputStream in = Engine.class.getResourceAsStream(prefix + "models.properties")) {
+            if (in == null) throw new IOException("Missing model manifest: " + prefix + "models.properties");
             models.load(in);
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
-        boundary = new Boundary(load(models, "refine.bin"));
-        tags = new Tags(load(models, "tags.bin"));
+        boundary = new Boundary(load(models, prefix, "refine.bin"));
+        tags = new Tags(load(models, prefix, "tags.bin"));
     }
 
-    private static byte[] load(Properties models, String name) {
+    private static byte[] load(Properties models, String prefix, String name) {
         int size = Integer.parseInt(models.getProperty(name + ".size"));
         String expected = models.getProperty(name + ".sha256");
-        try (InputStream in = Engine.class.getResourceAsStream(name)) {
-            if (in == null) throw new IOException("Missing bundled model: " + name);
+        try (InputStream in = Engine.class.getResourceAsStream(prefix + name)) {
+            if (in == null) throw new IOException("Missing bundled model: " + prefix + name);
             byte[] data = new byte[size];
             if (in.readNBytes(data, 0, size) != size || in.read() != -1)
-                throw new IOException("Wrong model length: " + name);
+                throw new IOException("Wrong model length: " + prefix + name);
             byte[] actual = MessageDigest.getInstance("SHA-256").digest(data);
             if (!HexFormat.of().formatHex(actual).equals(expected))
-                throw new IOException("Wrong model checksum: " + name);
+                throw new IOException("Wrong model checksum: " + prefix + name);
             return data;
         } catch (IOException e) {
             throw new UncheckedIOException(e);
@@ -86,9 +115,12 @@ final class Engine {
         byte[] cuts = new byte[n];
         int[] scores = new int[n];
         boundary.predict(cp, n, cuts, scores);
-        reconsider(run, off, n, cuts, scores);
-        repetitions(run, cp, off, n, cuts);
-        Spans.protect(cp, n, cuts);
+        // In the short-unit profile only explicit user rules may override the classifier.
+        if (!boundary.shortUnits) {
+            reconsider(run, off, n, cuts, scores);
+            repetitions(run, cp, off, n, cuts);
+            Spans.protect(cp, n, cuts);
+        }
         if (margins != null) {
             java.util.Arrays.fill(margins, Integer.MAX_VALUE);
             for (int i = 0; i + 1 < n; i++) {

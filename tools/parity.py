@@ -21,6 +21,8 @@ def fixtures(hayate):
                 if line.strip() and not line.startswith("#"):
                     yield line.split("\t")[1]
     yield from (
+        "私は東京で働いた。食べました。関西国際空港に行きました。", "Ｃ＋＋とPython3の求人、時給1,500円。",
+        "すもももももももものうち。東京大学・東京都立大学・国立国語研究所",
         "ID1️⃣ 21⃣ C#️⃣ 3️⃣4️⃣", "関西国際空港 。  ", " \u0085\u1680\u202f\u205f ",
         "東京\u0085勤務\u1680𠮷\u202fガ\u205f時給", " " * 4095 + "𠮷ﾊﾟﾝ " + "猫" * 4097,
         "", "  \t\r　", "すもももももももものうち", "Ｃ＋＋でｱﾙﾊﾞｲﾄを探す。",
@@ -41,7 +43,7 @@ def show(raw, offset=0):
     return ("..." if start else "") + repr(raw[start:start + 500].decode("utf-8", "replace"))
 
 
-def compare(source, native, java):
+def compare(source, native, java, model):
     sentences = tokens = 0
     with native.open("rb") as ref, java.open("rb") as actual:
         for row, (a, b) in enumerate(zip_longest(ref, actual), 1):
@@ -49,7 +51,7 @@ def compare(source, native, java):
                 with source.open("rb") as lines:
                     text = next(islice(lines, sentences, None), b"")
                 diff = next(i for i, (x, y) in enumerate(zip_longest(a or b"", b or b"")) if x != y)
-                raise SystemExit(f"Mismatch at input line {sentences + 1}, output row {row}, byte {diff + 1}\n"
+                raise SystemExit(f"Mismatch ({model}) at input line {sentences + 1}, output row {row}, byte {diff + 1}\n"
                                  f"Input: {show(text)}\nC:     {show(a, diff)}\nJava:  {show(b, diff)}")
             if a == b"EOS\n":
                 sentences += 1
@@ -58,7 +60,7 @@ def compare(source, native, java):
     with source.open("rb") as lines:
         if not sentences or sentences != sum(1 for _ in lines):
             raise SystemExit(f"Expected one EOS per input line, got {sentences}")
-    print(f"Parity OK: {sentences} lines, {tokens} tokens, seven TSV fields and UTF-16 spans")
+    print(f"Parity OK ({model}): {sentences} lines, {tokens} tokens, seven TSV fields and UTF-16 spans")
 
 
 def dictionary_case(tmp):
@@ -109,12 +111,15 @@ def main():
                 compiled = tmp / "words.hyd"
                 subprocess.run([hayate / "tools/hayate-dict", "-o", compiled, rules], check=True)
                 reference.extend(["-u", compiled])
-                target.append(rules)
-            with source.open("rb") as inp, native.open("wb") as out:
-                subprocess.run(reference, cwd=hayate, stdin=inp, stdout=out, check=True)
-            with source.open("rb") as inp, java.open("wb") as out:
-                subprocess.run(target, stdin=inp, stdout=out, check=True)
-            compare(source, native, java)
+            # --models replaces only the root pair, and the custom directory
+            # need not contain copies of either extra bundled model.
+            names = ("juman",) if args.models else ("juman", "ipadic", "unidic")
+            for name in names:
+                with source.open("rb") as inp, native.open("wb") as out:
+                    subprocess.run(reference + ["--model", name], cwd=hayate, stdin=inp, stdout=out, check=True)
+                with source.open("rb") as inp, java.open("wb") as out:
+                    subprocess.run(target + [name] + ([rules] if rules else []), stdin=inp, stdout=out, check=True)
+                compare(source, native, java, name)
 
 
 if __name__ == "__main__":

@@ -1,5 +1,68 @@
 # 日本語フィールドの設定
 
+## モデルを選ぶ
+
+Elasticsearch 8・9 の単独版と併用版には、次の3モデルを同梱している。`hayate_tokenizer`、アナライザー `hayate` と `hayate_completion` で `model` を指定できる。値は小文字で指定する。省略時は `juman`。使用したモデルの境界・タグ推定用テーブルを初回に読み込み、同じプラグイン内でモデルごとに共有する。
+
+| model | 学習データと辞書 | 分割の特徴 |
+|---|---|---|
+| `juman` | KWDLC と JUMAN | 0.3.0 と同じ既定モデル。技術用語や URL の保護あり |
+| `ipadic` | UD Japanese-GSD と IPADIC | UD の語境界を学習し、既存の辞書補正・反復補正・書式保護を適用 |
+| `unidic` | UD Japanese-GSD と UniDic | 短単位を重視。上の3種類の補正を省き、明示した追加辞書は適用 |
+
+`model` で学習済みモデルを選び、`mode` で複合語の処理などを指定する。C 版の分割とそろえる場合は `mode: raw` を使う。`search` では複合語の追加、`normal` では結合が起こり得る。辞書名が同じでも MeCab や Kuromoji との出力一致は保証されない。品詞には辞書由来の大分類を使う。UD の UPOS タグや係り受けは出力しない。
+
+```http
+POST /_analyze
+{
+  "tokenizer": { "type": "hayate_tokenizer", "model": "unidic", "mode": "raw" },
+  "text": "東京で働いた。C++とPython3"
+}
+```
+
+| model | 上の入力に対する raw の表層 |
+|---|---|
+| `juman` | `東京 で 働いた 。 C++ と Python3` |
+| `ipadic` | `東京 で 働い た 。 C++ と Python3` |
+| `unidic` | `東京 で 働い た 。 C + + と Python 3` |
+
+`unidic` は記号や数字を含む語も分割することがある。`C++` のような語を保ちたい場合は追加辞書を指定するか、別のモデルのフィールドを用意する。UniDic の読みは発音形を使う。例えば「東京」の読みは `とーきょー` で、入力補完のローマ字は `to-kyo-` になる。他の2モデルでは `とうきょう` と `toukyou` になる。
+
+次の例では同じテキストを3通りで索引し、フィールドごとに対応するアナライザーで検索できる。`body.suw` は短単位の表層と句読点を残し、`body` と `body.ipa` は標準の原形化・品詞除外などを適用する。
+
+```http
+PUT /hayate-models
+{
+  "settings": {
+    "analysis": {
+      "tokenizer": {
+        "suw_tokens": { "type": "hayate_tokenizer", "model": "unidic", "mode": "raw" }
+      },
+      "analyzer": {
+        "suw": { "type": "custom", "tokenizer": "suw_tokens" },
+        "ipa": { "type": "hayate", "model": "ipadic" }
+      }
+    }
+  },
+  "mappings": {
+    "properties": {
+      "body": {
+        "type": "text", "analyzer": "hayate",
+        "fields": {
+          "suw": { "type": "text", "analyzer": "suw" },
+          "ipa": { "type": "text", "analyzer": "ipa" }
+        }
+      }
+    }
+  }
+}
+
+POST /hayate-models/_analyze
+{ "field": "body.suw", "text": "東京で働いた。" }
+```
+
+既存フィールドのモデルを変更する場合は、新しい設定でインデックスを作成し、文書を再索引する。自作モデルを使う場合は[既定モデルの差し替え](development.md#自作モデルを使う)を参照。
+
 ## C 版と同じ分割を使う
 
 `hayate_tokenizer` の `mode: raw` は空白を飛ばし、句読点を残す。複合語の追加・結合や未知語の再分割は行わない。`discard_punctuation` と `discard_compound_token` の値にかかわらずこの動作になる。N-best との併用や標準アナライザー `hayate` への `raw` 指定はできない。
@@ -85,10 +148,10 @@ POST /jobs-v2/_analyze
 
 ### 分割モードと互換性の範囲
 
-- 既定の `search` と `normal`、`extended` は同じモデルを使う。既知名詞の連続から辞書や地名・組織名などの規則で複合語を検出する（最大4語、24 UTF-16 単位）。`normal` では「関西国際空港」を1語にまとめ、`search` では「関西」「国際」「空港」に加え、同じ開始位置に全体を長さ3の語として出す。`discard_compound_token: true` なら追加しない。`extended` では未知語をコードポイント単位に分割する。
+- `search`（既定）、`normal`、`extended` はいずれも指定したモデルを使う。既知名詞の連続から辞書や地名・組織名などの規則で複合語を検出する（最大4語、24 UTF-16 単位）。既定の `juman` の場合、`normal` では「関西国際空港」を1語にまとめ、`search` では「関西」「国際」「空港」に加え、同じ開始位置に全体を長さ3の語として出す。`discard_compound_token: true` なら追加しない。`extended` では未知語をコードポイント単位に分割する。
 - `nbest_cost`（既定 −1）に正数を指定すると、Hayate の境界スコアから分割・結合の追加コストを計算し、最良経路とのコスト差が指定値以内の経路に含まれる語も出す。既知語を2語に分ける候補や、隣接する名詞の結合候補などを扱う。ユーザー辞書で指定した分割は維持する。
 - `nbest_examples` に `"/箱根山-箱根/成田空港-成田/"` のように「入力-出したい語」を並べると、全例に必要なコストを自動計算する。空白を含む例や候補に存在しない語は設定エラーになる。`nbest_cost` との併用時は大きい方を使う。
-- Hayate の分割と JUMAN の品詞は Kuromoji と異なる。例として「働いた」は Hayate では1語、Kuromoji では「働い」「た」になる。原形が同じでも位置、読み、フレーズ検索結果が変わり得る。品詞は元の大分類・辞書指定のラベルに加え、細分類から `助詞-格助詞-一般` などの IPADIC 名を推定する。姓・名の区別などは復元できない。URL、C++、桁区切り数値などは Hayate の保護処理も適用される。
+- 既定の `juman` の分割と品詞は Kuromoji と異なる。例として「働いた」は `juman` では1語、Kuromoji では「働い」「た」になる。原形が同じでも位置、読み、フレーズ検索結果が変わり得る。品詞は元の大分類・辞書指定のラベルに加え、細分類から `助詞-格助詞-一般` などの IPADIC 名を推定する。姓・名の区別などは復元できない。URL、C++、桁区切り数値などは `juman` と `ipadic` で保護処理も適用される。
 - 既存の索引は自動で変換されない。新インデックスで代表的な文の `_analyze` と検索結果を比較し、再索引してからエイリアスを切り替える。
 
 ### 辞書・設定ファイル

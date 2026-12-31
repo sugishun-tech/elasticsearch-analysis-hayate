@@ -47,13 +47,25 @@ final class CoreParityTests {
         reject(model, lines + 4, 2);
     }
 
-    static void run() {
+    static void run() throws java.io.IOException {
         tagModel();
+        try (var in = Engine.class.getResourceAsStream("refine.bin")) {
+            var model = ByteBuffer.wrap(in.readAllBytes()).order(ByteOrder.LITTLE_ENDIAN);
+            for (int flag : new int[]{-1, 2, 3}) {
+                model.putInt(12, flag);
+                try {
+                    new Boundary(model.array());
+                    throw new AssertionError("Expected rejection of HPLEX002 flags " + flag);
+                } catch (IllegalArgumentException expected) {
+                    // Only profile values 0 and 1 are supported.
+                }
+            }
+        }
         for (int c : new int[]{0x85, 0x1680, 0x202f, 0x205f}) {
             if (!Engine.white(c)) throw new AssertionError("Missing whitespace " + c);
         }
         for (String text : new String[]{"ID1️⃣", "21⃣", "C#️⃣", "id０️⃣", "3️⃣4️⃣"}) {
-            var tokens = Engine.INSTANCE.analyze(text, UserDictionary.EMPTY);
+            var tokens = Engine.Model.JUMAN.engine().analyze(text, UserDictionary.EMPTY);
             int split = text.length() - (text.endsWith("\ufe0f\u20e3") ? 3 : 2);
             if (tokens.length != 2 || tokens[0].end() != split || tokens[1].start() != split ||
                 !tokens[1].surface().equals(text.substring(split))) throw new AssertionError("Broken keycap: " + text);

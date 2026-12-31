@@ -57,8 +57,8 @@ public final class Parity {
     }
 
     public static void main(String[] args) throws IOException {
-        List<String> rules = args.length == 0 ? List.of() : Files.readAllLines(Path.of(args[0]));
-        var tokenizer = new HayateTokenizerFactory(new Tests.Settings(true, rules, "", "raw")).create();
+        List<String> rules = args.length == 1 ? List.of() : Files.readAllLines(Path.of(args[1]));
+        var tokenizer = new HayateTokenizerFactory(new Tests.Settings(true, rules, "", "raw", args[0])).create();
         // getline in hayate splits only on LF. A lone CR stays inside the document.
         var in = new InputStreamReader(System.in, StandardCharsets.UTF_8.newDecoder());
         var out = new BufferedWriter(new OutputStreamWriter(System.out, StandardCharsets.UTF_8));

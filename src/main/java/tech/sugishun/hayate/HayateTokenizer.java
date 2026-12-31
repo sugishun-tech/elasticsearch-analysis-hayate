@@ -12,6 +12,7 @@ import org.apache.lucene.analysis.tokenattributes.TypeAttribute;
 /** Stream one whitespace-delimited context at a time, even across Reader buffer boundaries. */
 final class HayateTokenizer extends Tokenizer {
     static final int MAX_RUN = 262144;
+    private final Engine engine;
     private final UserDictionary dictionary;
     private final boolean discardPunctuation, discardCompound;
     private final Mode mode;
@@ -30,10 +31,12 @@ final class HayateTokenizer extends Tokenizer {
     private Engine.Token[] tokens;
 
     HayateTokenizer(UserDictionary dictionary, boolean discardPunctuation) {
-        this(dictionary, discardPunctuation, Mode.SEARCH, true, null);
+        this(Engine.Model.JUMAN.engine(), dictionary, discardPunctuation, Mode.SEARCH, true, null);
     }
 
-    HayateTokenizer(UserDictionary dictionary, boolean discardPunctuation, Mode mode, boolean discardCompound, NBest nbest) {
+    HayateTokenizer(Engine engine, UserDictionary dictionary, boolean discardPunctuation,
+                    Mode mode, boolean discardCompound, NBest nbest) {
+        this.engine = engine;
         this.nbest = nbest;
         this.mode = mode;
         this.discardCompound = mode == Mode.RAW || discardCompound;
@@ -90,7 +93,7 @@ final class HayateTokenizer extends Tokenizer {
         } else if (nbest != null) {
             graph = nbest.analyze(text.toString());
         } else {
-            tokens = Engine.INSTANCE.analyze(text.toString(), dictionary);
+            tokens = engine.analyze(text.toString(), dictionary);
         }
         next = compoundEnd = 0;
         return true;
@@ -149,7 +152,7 @@ final class HayateTokenizer extends Tokenizer {
                 if ((mode == Mode.NORMAL || !discardCompound) && next >= compoundEnd &&
                         next + 1 < tokens.length && item.tag().pos().equals("名詞") &&
                         tokens[next + 1].tag().pos().equals("名詞") && !item.tag().unknown()) {
-                    int length = Compounds.length(tokens, next);
+                    int length = Compounds.length(engine, tokens, next);
                     if (length > 1) {
                         compoundEnd = next + length;
                         if (mode == Mode.NORMAL) {

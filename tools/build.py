@@ -79,7 +79,9 @@ def verify_archive(dest, jar_name):
         if [n for n in plugin.namelist() if n.endswith(".jar")] != [jar_name]:
             sys.exit("Unexpected runtime dependency in plugin ZIP")
         with ZipFile(BytesIO(plugin.read(jar_name))) as jar:
-            resources = {package + name for name in (*model_bundle.MODELS, model_bundle.MANIFEST)}
+            resources = {package + prefix + name
+                         for prefix in ("", *(m + "/" for m in model_bundle.EXTRA_MODELS))
+                         for name in (*model_bundle.MODELS, model_bundle.MANIFEST)}
             if not resources.issubset(jar.namelist()):
                 sys.exit("Missing Hayate models or manifest")
             for name in jar.namelist():
@@ -126,6 +128,9 @@ def build(major, args, models):
         put(z, jar.name, jar.read_bytes(), ZIP_STORED)
         for f in ["LICENSE", "NOTICE.txt", "licenses/HAYATE-LICENSE", "licenses/JUMAN-COPYING"]:
             put(z, f, (ROOT / f).read_bytes())
+        for filename in ("MODELS.txt", "IPADIC-COPYING", "UNIDIC-BSD", "UD-GSD-README.md", "UD-LICENSE.txt"):
+            path = "licenses/extra/" + filename
+            put(z, path, (ROOT / path).read_bytes())
     verify_archive(dest, jar.name)
     checksum = hashlib.sha512(dest.read_bytes()).hexdigest()
     dest.with_suffix(".zip.sha512").write_text(f"{checksum}  {dest.name}\n", encoding="ascii")
@@ -154,14 +159,14 @@ def main():
     p.add_argument("--coexist", action="store_true", help="omit the three unprefixed filter aliases")
     p.add_argument("--offline", action="store_true", help="use verified local build/deps only")
     p.add_argument("--hayate", type=Path, help="built hayate checkout for C parity")
-    p.add_argument("--models", type=Path, help="custom directory with both models and SHA256SUMS")
+    p.add_argument("--models", type=Path, help="replace the default juman pair with a directory containing both files and SHA256SUMS")
     p.add_argument("--dictionary", type=Path, help="compare a shared seven-column TSV with --hayate")
     p.add_argument("--corpus", type=Path, help="optional alternate input file for --hayate")
     args = p.parse_args()
     if (args.corpus or args.dictionary) and not args.hayate:
         p.error("--corpus and --dictionary require --hayate")
     try:
-        models = model_bundle.resources(args.models or ROOT / "models")
+        models = model_bundle.bundled(ROOT / "models", args.models)
     except (ValueError, OSError) as error:
         p.error(str(error))
     for major in [args.es] if args.es else TARGETS:

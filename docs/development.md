@@ -13,7 +13,7 @@
 
 - `Boundary` は辞書オートマトンと量子化した境界分類器、`Tags` は表記辞書・品詞・文脈の決定木を扱う。
 - `Engine` はカナ合成、境界の再判定、同じ仮名の反復、書式の保護、追加辞書、タグ付けをまとめる。`HayateTokenizer` は Reader を読み、原文の位置と形態素情報を Lucene 属性に渡す。
-- 学習済みの `models/refine.bin` と `models/tags.bin` は C 版と同一。プラグインの JAR に格納し、ビルド時と初回読み込み時に SHA-256 を照合する。必要な JVM ヒープにはモデルの展開と初期化用の一時配列を含めて余裕を持たせる。
+- `models/`（juman）、`models/ipadic/`、`models/unidic/` にある `refine.bin` と `tags.bin` の組はそれぞれ C 版と同一。[学習手順と評価](https://github.com/sugishun-tech/hayate/blob/0.7.0/docs/models.md)を参照。プラグインの JAR に格納し、ビルド時と初回読み込み時に SHA-256 を照合する。初回に使った組を読み込み、モデル別に共有する。複数を使う場合、必要な JVM ヒープにはモデルの展開と初期化用の一時配列を含めて余裕を持たせる。
 - プラグインは独自のネイティブライブラリ、外部プロセス、ネットワーク、追加のファイル権限を使わない。出典・辞書の配布条件は [NOTICE.txt](../NOTICE.txt) と [licenses](../licenses/) に収録した。
 
 ## ビルド
@@ -39,12 +39,12 @@ C 版を隣に取得してビルドする。両方を開発中ならローカル
 
 ```sh
 # 未取得の場合
-git clone https://github.com/sugishun-tech/hayate.git ../hayate
+git clone --branch 0.7.0 https://github.com/sugishun-tech/hayate.git ../hayate
 make -C ../hayate -j2 build/hayate
 make parity HAYATE=../hayate
 ```
 
-`make parity` は単体試験後、9分野の例文・正解付き作例・Unicode 境界例・固定シードの生成文を比較し、共通の追加辞書でも試す。C CLI と JAR 内の [raw トークナイザー](analysis.md#c-版と同じ分割を使う)から得た表層・原形・品詞・読み・活用型・活用形・未知語フラグと EOS をバイト単位で照合する。Java の原文に対する UTF-16 区間、最終オフセット、位置の増分と長さも検査する。これは実装間の一致を測る試験で、言語的な正解率は測らない。
+`make parity` は単体試験後、9分野の例文・正解付き作例・Unicode 境界例・固定シードの生成文を3モデルで比較し、共通の追加辞書でも試す。C CLI と JAR 内の [raw トークナイザー](analysis.md#c-版と同じ分割を使う)から得た表層・原形・品詞・読み・活用型・活用形・未知語フラグと EOS をバイト単位で照合する。Java の原文に対する UTF-16 区間、最終オフセット、位置の増分と長さも検査する。これは実装間の一致を測る試験で、言語的な正解率は測らない。
 
 ```sh
 # 任意の UTF-8 原文を1行1文で照合する例
@@ -56,7 +56,7 @@ python3 tools/build.py --es 9 --hayate ../hayate --dictionary ../hayate/examples
 
 ## 自作モデルを使う
 
-[C 版の学習と移植例](https://github.com/sugishun-tech/hayate/blob/main/docs/customization.md#java-版への移植)で作ったディレクトリを `--models` に指定する。`refine.bin` と `tags.bin` のサイズと SHA-256 は検証後に JAR 内の `models.properties` に自動で記録する。既定の `models/` と通常版 ZIP は変更しない。
+[C 版の学習と移植例](https://github.com/sugishun-tech/hayate/blob/main/docs/customization.md#java-版への移植)で作ったディレクトリを `--models` に指定する。`refine.bin` と `tags.bin` のサイズと SHA-256 は検証後に JAR 内の `models.properties` に自動で記録する。指定した2ファイルはカスタム版 ZIP 内の `juman` を置き換える。`ipadic` と `unidic` は引き続き同梱される。既定の `models/` と通常版 ZIP は変更しない。
 
 ```sh
 python3 tools/build.py --models ../hayate/build/retrained --hayate ../hayate \
@@ -66,7 +66,7 @@ python3 tools/build.py --models ../hayate/build/retrained --hayate ../hayate \
 
 - 旧版の学習結果に `SHA256SUMS` がない場合は、検証済みの学習出力先で `sha256sum refine.bin tags.bin > SHA256SUMS` を実行する。不一致が出たら先にモデルの出所と組み合わせを調べる。
 - `--hayate` は参照用 CLI の `-M` にも同じモデルを渡す。`--test` には標準モデル固有の期待値があるため、独自モデルの検証では `--corpus` を使う。`--coexist` と `--es 8` / `--es 9` も利用できる。
-- 成果物は `build/custom/distributions/`。同じプラグインバージョンなら次回のビルドで同名 ZIP を置き換える。モデルごとに元データの配布条件、ハッシュ、評価結果、旧 ZIP を保存する。モデルはノード内の全 Hayate 利用インデックスに影響する。検証環境で検索結果を比較し、配備後は新しい索引を作成する。
+- 成果物は `build/custom/distributions/`。同じプラグインバージョンなら次回のビルドで同名 ZIP を置き換える。モデルごとに元データの配布条件、ハッシュ、評価結果、旧 ZIP を保存する。差し替えはそのモデルを選ぶノード内の全インデックスに影響する。検証環境で検索結果を比較し、配備後は新しい索引を作成する。
 
 ## Elasticsearch との結合試験
 

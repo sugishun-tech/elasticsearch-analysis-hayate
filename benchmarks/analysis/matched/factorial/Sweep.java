@@ -15,12 +15,14 @@ public class Sweep {
     static final com.sun.management.ThreadMXBean CPU =
         (com.sun.management.ThreadMXBean)ManagementFactory.getThreadMXBean();
     static final class Chain extends Analyzer {
+        final Engine engine;
         final boolean hayate, search;
         final TokenInfoDictionary words;
         final UnknownDictionary unk;
         final ConnectionCosts costs;
-        Chain(boolean hayate, boolean search, TokenInfoDictionary words, UnknownDictionary unk, ConnectionCosts costs) {
-            this.hayate = hayate;
+        Chain(Engine engine, boolean search, TokenInfoDictionary words, UnknownDictionary unk, ConnectionCosts costs) {
+            this.engine = engine;
+            this.hayate = engine != null;
             this.search = search;
             this.words = words;
             this.unk = unk;
@@ -31,7 +33,8 @@ public class Sweep {
             return hayate ? new IterationMarks(reader, true, true) : new JapaneseIterationMarkCharFilter(reader);
         }
         @Override protected TokenStreamComponents createComponents(String field) {
-            Tokenizer tok = hayate ? new HayateTokenizer(UserDictionary.EMPTY, true)
+            Tokenizer tok = hayate ? new HayateTokenizer(engine, UserDictionary.EMPTY, true,
+                        HayateTokenizer.Mode.SEARCH, true, null)
                 : new JapaneseTokenizer(AttributeFactory.DEFAULT_ATTRIBUTE_FACTORY, words, unk, costs,
                         null, true, true, JapaneseTokenizer.Mode.SEARCH);
             if (!search) return new TokenStreamComponents(tok);
@@ -60,13 +63,13 @@ public class Sweep {
     }
 
     static void run(Path model, boolean hayate, String[] lines, boolean dev, Rank rank) throws Exception {
-        Engine.INSTANCE = null;
+        Engine engine = null;
         TokenInfoDictionary words = null;
         UnknownDictionary unk = null;
         ConnectionCosts costs = null;
         if (hayate) {
-            Engine.INSTANCE = new Engine(Files.readAllBytes(model.resolve("refine.bin")),
-                                         Files.readAllBytes(model.resolve("tags.bin")));
+            engine = new Engine(Files.readAllBytes(model.resolve("refine.bin")),
+                                Files.readAllBytes(model.resolve("tags.bin")));
         } else {
             Path dir = model.resolve("org/apache/lucene/analysis/ja/dict");
             String t = "TokenInfoDictionary$", u = "UnknownDictionary$";
@@ -76,8 +79,8 @@ public class Sweep {
                                         dir.resolve(u+"buffer.dat"));
             costs = new ConnectionCosts(dir.resolve("ConnectionCosts.dat"));
         }
-        try (Chain raw = new Chain(hayate, false, words, unk, costs);
-             Chain search = new Chain(hayate, true, words, unk, costs)) {
+        try (Chain raw = new Chain(engine, false, words, unk, costs);
+             Chain search = new Chain(engine, true, words, unk, costs)) {
             if (rank == null) {
                 isolated(search, lines, model);
                 return;
@@ -105,8 +108,6 @@ public class Sweep {
                 "{\"ns\":"+Arrays.toString(wall)+",\"cpu_ns\":"+Arrays.toString(cpu)
                 +",\"alloc\":"+Arrays.toString(allocated)+",\"hash\":"+check.hash()+",\"tokens\":"+check.tokens()
                 +",\"docs\":"+rank.documents()+",\"ndcg\":"+Arrays.toString(ndcg)+"}");
-        } finally {
-            Engine.INSTANCE = null;
         }
     }
 

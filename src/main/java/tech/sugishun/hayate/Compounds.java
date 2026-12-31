@@ -27,7 +27,7 @@ final class Compounds {
         };
     }
 
-    static int length(Engine.Token[] words, int start) {
+    static int length(Engine engine, Engine.Token[] words, int start) {
         if (!noun(words[start])) return 1;
         boolean proper = name(words[start].tag());
         int best = 1;
@@ -41,7 +41,7 @@ final class Compounds {
             if (text.length() < 3) continue;
             if (proper && (PLACE_HEADS.contains(head) || ORGANIZATION_HEADS.contains(head))
                     || j == start + 2 && TITLES.contains(head)
-                    || "名詞".equals(Engine.INSTANCE.basePos(text.toString()))) {
+                    || "名詞".equals(engine.basePos(text.toString()))) {
                 best = j - start + 1;
             }
         }

@@ -24,6 +24,9 @@ public interface HayateSettings {
     @BooleanSetting(path = "lenient", defaultValue = false)
     boolean lenient();
 
+    @StringSetting(path = "model", defaultValue = "juman")
+    String model();
+
     @StringSetting(path = "mode", defaultValue = "")
     String mode();
 

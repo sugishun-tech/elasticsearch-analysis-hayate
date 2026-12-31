@@ -24,6 +24,7 @@ final class Boundary {
     private static final int BASE_MASK = 0x00ff_ffff;
     private static final int MULT = 0x9e37_79b1;
 
+    final boolean shortUnits;
     private final short[] types = new short[TYPES];
     private final byte[] weights = new byte[FEATURES];
     private final int[] roots = new int[BMP];
@@ -35,9 +36,10 @@ final class Boundary {
     Boundary(byte[] model) {
         ByteBuffer in = ByteBuffer.wrap(model).order(ByteOrder.LITTLE_ENDIAN);
         if (model.length < HEADER || !new String(model, 0, 8, StandardCharsets.US_ASCII).equals("HPLEX002")
-                || in.getInt(8) != 7 || in.getInt(12) != 0) {
+                || in.getInt(8) != 7 || (in.getInt(12) & ~1) != 0) {
             throw new IllegalArgumentException("Invalid Hayate boundary model header");
         }
+        shortUnits = in.getInt(12) == 1;
         in.position(16);
         for (int i = 0; i < TYPES; i++) types[i] = in.getShort();
         in.get(weights);

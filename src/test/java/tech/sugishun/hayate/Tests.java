@@ -29,7 +29,14 @@ public final class Tests {
     private static final String RULE = JOB + "\t求人検索\t名詞\tキュウジンケンサクエンジン\t*\t*\t-5";
     record Settings(boolean discardPunctuation, List<String> userDictionaryRules,
                             String dictionaryFile, String mode, boolean discardCompound,
-                            int nbestCost, String nbestExamples) implements HayateSettings {
+                            int nbestCost, String nbestExamples, String model) implements HayateSettings {
+        Settings(boolean punctuation, List<String> rules, String file, String mode,
+                 boolean discardCompound, int cost, String examples) {
+            this(punctuation, rules, file, mode, discardCompound, cost, examples, "juman");
+        }
+        Settings(boolean punctuation, List<String> rules, String file, String mode, String model) {
+            this(punctuation, rules, file, mode, false, -1, "", model);
+        }
         Settings(boolean punctuation, List<String> rules, String file, String mode) {
             this(punctuation, rules, file, mode, false, -1, "");
         }
@@ -179,6 +186,75 @@ public final class Tests {
         return terms(source, text.length());
     }
 
+    private static void models() throws Exception {
+        String sample = "東京都で働いた。国立国語研究所の形態素解析を勉強しています。Ｃ＋＋";
+        for (String id : List.of("", "unknown", "UD", "../ipadic")) {
+            var bad = new Settings(true, List.of(), "", "", id);
+            invalid(() -> new HayateTokenizerFactory(bad));
+            invalid(() -> new HayateAnalyzerFactory(bad));
+            invalid(() -> new CompletionAnalyzerFactory(bad));
+        }
+        eq(analyze(DEFAULT, sample), analyze(new Settings(true, List.of(), "", "", "juman"), sample));
+        var pool = Executors.newFixedThreadPool(6);
+        try {
+            // Exercise first-use loading of both alternatives concurrently with the default.
+            var jobs = new ArrayList<Callable<List<Row>>>();
+            var names = List.of("juman", "ipadic", "unidic");
+            for (int i = 0; i < 6; i++) {
+                for (var id : names) jobs.add(() -> {
+                    var factory = new HayateTokenizerFactory(new Settings(true, List.of(), "", "raw", id));
+                    var tokenizer = factory.create();
+                    tokenizer.setReader(new StringReader(sample));
+                    return collect(tokenizer, sample.length());
+                });
+            }
+            var results = pool.invokeAll(jobs);
+            var outputs = new java.util.HashSet<List<Row>>();
+            for (int i = 0; i < results.size(); i++) {
+                var rows = results.get(i).get();
+                outputs.add(rows);
+                eq(rows, results.get(i % names.size()).get());
+            }
+            eq(outputs.size(), names.size());
+            for (int i = 0; i < names.size(); i++) {
+                String id = names.get(i);
+                var engine = Engine.Model.parse(id).engine();
+                var expected = java.util.Arrays.stream(engine.analyze(sample, UserDictionary.EMPTY))
+                    .map(t -> new Row(t.surface(), t.tag().pos(), t.start(), t.end(), 1, t.tag())).toList();
+                eq(results.get(i).get(), expected);
+                // A very low N-best budget should leave the selected best segmentation unchanged.
+                var nbest = new Settings(false, List.of(), "", "search", true, 1, "", id);
+                eq(analyze(nbest, sample), expected.stream().map(Row::term).toList());
+                var rules = new Settings(true, List.of(JOB), "", "raw", id);
+                eq(analyze(rules, JOB), List.of(JOB));
+                var lookup = new Settings(true, List.of(), "", "", id);
+                try (var a = new HayateAnalyzerFactory(lookup).create();
+                     var c = new CompletionAnalyzerFactory(lookup).create()) {
+                    eq(terms(a.tokenStream("f", "東京"), 2), List.of("東京"));
+                    eq(terms(a.tokenStream("f", "Ｃ"), 1), List.of("c"));
+                    eq(terms(c.tokenStream("f", "東京"), 2),
+                        List.of("東京", id.equals("unidic") ? "to-kyo-" : "toukyou"));
+                }
+            }
+        } finally {
+            pool.shutdownNow();
+        }
+        String sentence = "東京で働いた。C++とPython3";
+        eq(analyze(new Settings(true, List.of(), "", "raw", "juman"), sentence),
+            List.of("東京", "で", "働いた", "。", "C++", "と", "Python3"));
+        eq(analyze(new Settings(true, List.of(), "", "raw", "ipadic"), sentence),
+            List.of("東京", "で", "働い", "た", "。", "C++", "と", "Python3"));
+        eq(analyze(new Settings(true, List.of(), "", "raw", "unidic"), sentence),
+            List.of("東京", "で", "働い", "た", "。", "C", "+", "+", "と", "Python", "3"));
+        // A protected identifier prevents partial overrides only in the two standard profiles.
+        for (String id : List.of("juman", "ipadic", "unidic")) {
+            var custom = new Settings(true, List.of("C\tC\t言語\tシー\t*\t*\t0"), "", "raw", id);
+            String first = analyze(custom, "C++").get(0);
+            eq(first, id.equals("unidic") ? "C" : "C++");
+        }
+        System.out.println("Models OK: independent analyses, concurrent reuse, N-best, user rules and completion");
+    }
+
     private static void migration() throws Exception {
         var raw = new Settings(true, List.of(), "", "raw");
         eq(analyze(raw, "　関西国際空港 。  "), List.of("関西", "国際", "空港", "。"));
@@ -252,6 +328,7 @@ public final class Tests {
         ReadingTests.run();
         GraphTests.run();
         migration();
+        models();
         System.out.println("Lucene OK: factories, morphology, UTF-16, punctuation, filters, rules, reuse and concurrency");
     }
 }

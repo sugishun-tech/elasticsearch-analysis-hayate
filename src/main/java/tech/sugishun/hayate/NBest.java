@@ -10,12 +10,14 @@ import tech.sugishun.hayate.HayateTokenizer.Mode;
  */
 final class NBest {
     record Step(Engine.Token token, int increment, int length) {}
+    private final Engine engine;
     private final UserDictionary dictionary;
     private final Mode mode;
     private final boolean discardCompound;
     private final int budget;
 
-    NBest(HayateSettings settings, UserDictionary dictionary, Mode mode, boolean discardCompound) {
+    NBest(Engine engine, HayateSettings settings, UserDictionary dictionary, Mode mode, boolean discardCompound) {
+        this.engine = engine;
         this.dictionary = dictionary;
         this.mode = mode;
         this.discardCompound = discardCompound;
@@ -45,7 +47,7 @@ final class NBest {
 
     private Graph lattice(String text) {
         int[] margins = new int[text.length() + 1];
-        var words = Engine.INSTANCE.analyze(text, dictionary, margins);
+        var words = engine.analyze(text, dictionary, margins);
         Graph graph = new Graph(text.length());
         int[] split = new int[words.length];
         int[] chunks = new int[words.length];
@@ -53,7 +55,7 @@ final class NBest {
         // A normal-mode chunk is one best-path edge. Reopening each hidden
         // boundary incurs a cost. Search mode also retains its component path.
         for (int i = 0; i < words.length;) {
-            int n = Compounds.length(words, i);
+            int n = Compounds.length(engine, words, i);
             if (n > 1 && (mode == Mode.NORMAL || !discardCompound)) {
                 chunks[i] = n;
                 if (mode == Mode.NORMAL) {
@@ -96,18 +98,18 @@ final class NBest {
 
     // Inside a word only allow a boundary that yields two attested lexemes.
     // Protected spans and the middle of a surrogate/kana pair have no margin.
-    private static void addSplits(Graph graph, Engine.Token word, int[] margins, int endCost) {
+    private void addSplits(Graph graph, Engine.Token word, int[] margins, int endCost) {
         String s = word.surface();
         if (s.length() > 24) return;
         for (int j = 1; j < s.length(); j++) {
             int offset = word.start() + j;
             if (margins[offset] == Integer.MAX_VALUE) continue;
             String left = s.substring(0, j);
-            if (Engine.INSTANCE.basePos(left) == null) continue;
+            if (engine.basePos(left) == null) continue;
             String right = s.substring(j);
-            if (Engine.INSTANCE.basePos(right) == null) continue;
-            graph.add(Engine.INSTANCE.tagged(left, word.start()), 3000 + 40 * margins[offset]);
-            graph.add(Engine.INSTANCE.tagged(right, offset), endCost);
+            if (engine.basePos(right) == null) continue;
+            graph.add(engine.tagged(left, word.start()), 3000 + 40 * margins[offset]);
+            graph.add(engine.tagged(right, offset), endCost);
         }
     }
 

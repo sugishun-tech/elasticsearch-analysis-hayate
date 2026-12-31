@@ -8,6 +8,7 @@ import java.util.Objects;
 /** Exercise dictionary matching at the point where overrides enter the Hayate engine. */
 final class DictionaryTests {
     private DictionaryTests() {}
+    private static final Engine ENGINE = Engine.Model.JUMAN.engine();
 
     private static void check(Object actual, Object expected) {
         if (!Objects.equals(actual, expected)) throw new AssertionError(actual + " expected " + expected);
@@ -33,11 +34,11 @@ final class DictionaryTests {
             var fromFile = AnalysisFiles.load("user_dictionary_rules", List.of(), "jobs.tsv");
             for (var input : List.of(rules, fromFile)) {
                 var dict = new UserDictionary(input);
-                var hashtag = Engine.INSTANCE.analyze("#求人", dict)[0];
+                var hashtag = ENGINE.analyze("#求人", dict)[0];
                 check(hashtag.tag().lemma(), "募集");
                 check(hashtag.tag().pos(), "業種");
                 for (String text : List.of("パン", "ハ\u309aン", "ﾊﾟﾝ")) {
-                    var token = Engine.INSTANCE.analyze(text, dict)[0];
+                    var token = ENGINE.analyze(text, dict)[0];
                     check(token.tag().lemma(), text);
                     check(token.tag().reading(), "ぱん");
                     check(token.userDefined(), true);
@@ -68,7 +69,7 @@ final class DictionaryTests {
             "働いた\t働く\t動詞\tハタライタ\t*\t*\t-10"
         ));
 
-        Engine.Token[] tokens = Engine.INSTANCE.analyze("東京スカイツリー東京スカイツリー", dict);
+        Engine.Token[] tokens = ENGINE.analyze("東京スカイツリー東京スカイツリー", dict);
         check(tokens.length, 4);
         check(tokens[0].tag(), new Tags.Tag("東京", "カスタム名詞", "トウキョウ", "*", "*", false));
         check(tokens[1].surface(), "スカイツリー");
@@ -76,23 +77,23 @@ final class DictionaryTests {
         check(tokens[2].start(), 8);
         check(tokens[3].end(), 16);
         check(tokens[1].userDefined(), true);
-        check(Engine.INSTANCE.analyze("大阪", dict)[0].userDefined(), false);
-        check(Engine.INSTANCE.analyze("東京", dict)[0].tag().pos(), "名詞");
-        check(Engine.INSTANCE.analyze("働いた", dict)[0].tag().reading(), "ハタライタ");
+        check(ENGINE.analyze("大阪", dict)[0].userDefined(), false);
+        check(ENGINE.analyze("東京", dict)[0].tag().pos(), "名詞");
+        check(ENGINE.analyze("働いた", dict)[0].tag().reading(), "ハタライタ");
 
-        tokens = Engine.INSTANCE.analyze("𠮷ﾊﾟﾝ𠮷パン", dict);
+        tokens = ENGINE.analyze("𠮷ﾊﾟﾝ𠮷パン", dict);
         check(tokens.length, 4);
         check(tokens[0].end(), 2);
         check(tokens[1], new Engine.Token("ﾊﾟﾝ", 2, 5,
             new Tags.Tag("パン", "名詞-固有名詞", "パン", "*", "*", false), true));
         check(tokens[3].end(), 9);
-        check(Engine.INSTANCE.analyze("A,B", dict)[0].tag().pos(), "カスタム名詞");
-        check(Engine.INSTANCE.analyze("C#", dict)[0].tag().reading(), "シーシャープ");
-        check(Engine.INSTANCE.analyze("ZIPCode", dict)[1].surface(), "Code");
+        check(ENGINE.analyze("A,B", dict)[0].tag().pos(), "カスタム名詞");
+        check(ENGINE.analyze("C#", dict)[0].tag().reading(), "シーシャープ");
+        check(ENGINE.analyze("ZIPCode", dict)[1].surface(), "Code");
 
         invalid(csv, alternate);
         UserDictionary firstWins = new UserDictionary(List.of(csv, alternate), true);
-        check(Engine.INSTANCE.analyze("東京スカイツリー", firstWins).length, 2);
+        check(ENGINE.analyze("東京スカイツリー", firstWins).length, 2);
         invalid("東京,東 京,トウキョウ,名詞");
         invalid("東京,大阪,オオサカ,名詞");
         invalid("東京,東京,トウキョウ");

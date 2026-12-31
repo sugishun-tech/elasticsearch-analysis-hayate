@@ -3,7 +3,7 @@ package tech.sugishun.hayate;
 import java.util.Set;
 
 /**
- * IPADIC aliases for the JUMAN categories in HTAG0001. Keep the original label
+ * IPADIC aliases for the different categories in HTAG0001. Keep the original label
  * (including a literal user dictionary tag) for exact matches. The two tagsets
  * are not isomorphic: e.g. JUMAN does not distinguish given names from surnames.
  */
@@ -22,6 +22,11 @@ final class PosTags {
 
     static boolean matches(Tags.Tag tag, Set<String> stop) {
         if (stop.isEmpty()) return false;
+        // IPADIC and UniDic can label letters as symbols. As for CSV labels,
+        // keep them unless the complete stop tag is requested.
+        if (tag.pos().equals("記号") && (tag.subcategory().equals("アルファベット")
+                || tag.subcategory().equals("文字")))
+            return stop.contains("記号-アルファベット") || stop.contains("記号-" + tag.subcategory());
         if (stop.contains(tag.pos()) || (tag.unknown() && stop.contains("未知語"))) return true;
         // CSV entries may already carry a fully qualified particle or symbol tag.
         if (tag.pos().startsWith("助詞-") && stop.contains("助詞")) return true;
@@ -30,11 +35,12 @@ final class PosTags {
         String alias = switch (tag.pos()) {
             case "判定詞" -> "助動詞";
             case "助詞" -> particle(tag);
-            case "特殊" -> symbol(tag);
+            case "特殊", "補助記号" -> symbol(tag);
             case "名詞" -> noun(tag);
             case "動詞" -> "動詞-自立";
-            case "形容詞" -> tag.inflectionType().startsWith("イ形容詞")
+            case "形容詞" -> tag.inflectionType().startsWith("イ形容詞") || tag.inflectionType().startsWith("形容詞")
                     ? "形容詞-自立" : "名詞-形容動詞語幹";
+            case "形状詞" -> "名詞-形容動詞語幹";
             case "副詞" -> "副詞-一般";
             case "指示詞" -> switch (tag.subcategory()) {
                 case "名詞形態指示詞" -> "名詞-代名詞-一般";
