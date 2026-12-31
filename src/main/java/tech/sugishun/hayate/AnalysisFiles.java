@@ -26,7 +26,10 @@ final class AnalysisFiles {
             Path source = root.resolve(relative.normalize()).toRealPath();
             if (!source.startsWith(root) || !Files.isRegularFile(source))
                 throw new IllegalArgumentException("Invalid config file for " + setting);
-            return Files.readAllLines(source).stream().map(line -> line.replaceFirst("^\uFEFF", "").strip())
+            List<String> lines = Files.readAllLines(source);
+            // The dictionary parser needs TSV delimiters, hashtag surfaces and original line numbers.
+            if (setting.equals("user_dictionary_rules")) return lines;
+            return lines.stream().map(line -> line.replaceFirst("^\uFEFF", "").strip())
                 .filter(line -> !line.isEmpty() && !line.startsWith("#")).toList();
         } catch (IOException e) {
             throw new IllegalArgumentException("Cannot load " + setting + " file " + file, e);

@@ -1,12 +1,9 @@
 package tech.sugishun.hayate;
 
 import java.util.Arrays;
-import java.util.Collections;
 import java.util.HashMap;
-import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import org.apache.lucene.analysis.util.CSVUtil;
 
 /** Per-index vocabulary, read only after construction. Offsets in the trie count folded code points. */
@@ -23,11 +20,13 @@ final class UserDictionary {
     }
 
     private final Node root = new Node();
-    // A model tag with the same values must not be mistaken for an explicit user override.
-    private final Set<Tags.Tag> tags = Collections.newSetFromMap(new IdentityHashMap<>());
 
     UserDictionary(List<String> rules) {
         this(rules, false);
+    }
+
+    private static boolean whitespace(int c) {
+        return Engine.white(c) || Character.isWhitespace(c);
     }
 
     UserDictionary(List<String> rules, boolean lenient) {
@@ -37,15 +36,20 @@ final class UserDictionary {
             if (line == 1 && rule.startsWith("\ufeff")) rule = rule.substring(1);
             if (rule.indexOf(0) >= 0 || rule.indexOf('\n') >= 0 || rule.indexOf('\r') >= 0)
                 throw invalid(line, "expected one rule per line");
-            if (rule.isBlank() || rule.stripLeading().startsWith("#")) continue;
+            // Preserve TSV hashtag entries. A bare comment or "# " prefix still wins.
+            boolean tsv = rule.indexOf('\t') >= 0;
+            if (!tsv) rule = rule.strip();
+            if (rule.codePoints().allMatch(UserDictionary::whitespace) || rule.startsWith("# ")
+                    || rule.strip().equals("#") || (!tsv && rule.startsWith("#"))) continue;
 
-            boolean csv = rule.indexOf('\t') < 0 && rule.indexOf(',') >= 0;
+            boolean csv = !tsv && rule.indexOf(',') >= 0;
             String[] f = csv ? csvFields(rule, line) : rule.split("\\t", -1);
-            if ((!csv && f.length != 1 && f.length != 7) || Arrays.stream(f).anyMatch(String::isBlank))
+            if ((!csv && f.length != 1 && f.length != 7)
+                    || Arrays.stream(f).anyMatch(v -> v.codePoints().allMatch(UserDictionary::whitespace)))
                 throw invalid(line, "expected a word, four CSV fields or seven hayate TSV fields");
             String word = f[0];
-            if (word.codePointCount(0, word.length()) > MAX_WORD || word.codePoints().anyMatch(
-                    c -> Engine.white(c) || Character.isWhitespace(c) || Character.isSpaceChar(c)))
+            if (word.codePointCount(0, word.length()) > MAX_WORD
+                    || word.codePoints().anyMatch(UserDictionary::whitespace))
                 throw invalid(line, "expected a word of 1..128 code points without whitespace");
             int[] cp = word.codePoints().toArray();
             int n = Kana.fold(cp, new int[cp.length + 1], cp.length);
@@ -67,18 +71,12 @@ final class UserDictionary {
                 }
                 if (cost < -1000000 || cost > 1000000) throw invalid(line, "cost out of range");
                 if (node.segments != null && cost >= node.cost) continue;
-                if (node.segments != null) tags.remove(node.segments[0].tag());
                 node.cost = cost;
                 Tags.Tag tag = f.length == 1 ? new Tags.Tag(word, "名詞", Kana.reading(word), "*", "*", false)
-                    : new Tags.Tag(f[1].equals("*") ? word : f[1], f[2], f[3], f[4], f[5], false);
+                    : new Tags.Tag(f[1], f[2], f[3], f[4], f[5], false);
                 node.segments = new Segment[] {new Segment(n, tag)};
             }
-            for (Segment segment : node.segments) tags.add(segment.tag());
         }
-    }
-
-    boolean owns(Tags.Tag tag) {
-        return tags.contains(tag);
     }
 
     // Do not cut a literal # from names such as C# or quoted fields.

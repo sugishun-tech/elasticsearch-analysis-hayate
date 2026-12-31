@@ -61,6 +61,19 @@ final class ReadingTests {
     }
 
     static void run() throws IOException {
+        for (String mode : List.of("index", "query")) {
+            var settings = new Tests.Settings(true, List.of(), "", mode);
+            try (var analyzer = new CompletionAnalyzerFactory(settings).create();
+                 var stream = analyzer.tokenStream("prefix", "ＷＯＲＫ")) {
+                String normalized = analyzer.normalize("prefix", "ＷＯＲＫ").utf8ToString();
+                stream.reset();
+                if (!normalized.equals("work") || !stream.incrementToken()
+                        || !normalized.contentEquals(stream.getAttribute(CharTermAttribute.class))
+                        || stream.incrementToken()) throw new AssertionError("Completion case mismatch: " + mode);
+                stream.end();
+            }
+        }
+
         Word input = new Word("ﾊﾟｰﾃｨｰ", 0, 6, 2, 1);
         check(new ReadingFormFactory(new Options(false, false)).create(tokens(input)),
             new Word("パーティー", 0, 6, 2, 1));
@@ -88,6 +101,19 @@ final class ReadingTests {
             new Word("toukyou", 0, 5, 0, 1), gap);
         check(query.create(tokens(a, gap)), a, new Word("tou", 0, 2, 0, 1), gap);
         check(query.create(tokens()), new Word[0]);
+
+        // A long edge starting at a must still end before the Latin suffix.
+        Word both = new Word("とうきょ", 0, 4, 0, 2);
+        check(query.create(tokens(a, both, b, typing)),
+            a, new Word("tou", 0, 2, 0, 1), both, new Word("toukyo", 0, 4, 0, 2),
+            b, new Word("kyo", 2, 4, 0, 1), typing);
+        // The first branch at the next position must not be absorbed into a.
+        Word alternative = new Word("K", 2, 4, 0, 1);
+        check(query.create(tokens(a, b, alternative, typing)),
+            a, new Word("tou", 0, 2, 0, 1), b, new Word("kyo", 2, 4, 0, 1), alternative, typing);
+        Word suffix = new Word("U", 4, 5, 0, 1);
+        check(query.create(tokens(a, b, typing, suffix)),
+            new Word("とうきょ", 0, 4, 1, 1), new Word("toukyo", 0, 4, 0, 1), typing, suffix);
         check(index.create(tokens(a, b, typing)), a, new Word("tou", 0, 2, 0, 1),
             b, new Word("kyo", 2, 4, 0, 1), typing);
         if (!Romanization.hepburn("ガッコウ・キュウシュウ").equals("gakkō・kyūshū"))

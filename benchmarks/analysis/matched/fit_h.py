@@ -6,7 +6,7 @@ building the ES9 plugin from this checkout. The boundary trainer concatenates
 the gold surfaces in each sentence. Epoch 20 is always used (cost 0.18,
 seed 317). Dev boundary counts are diagnostics only. Context trees learn
 from train annotations, with synthetic numeral dictionary entries removed.
-The benchmark ZIP changes only the two models and Engine's resource checks.
+The benchmark ZIP changes only the two models and their manifest.
 """
 import argparse
 from hashlib import sha256
@@ -141,21 +141,11 @@ def package(plugin, base, work):
         jar_name, = [name for name in archive.namelist() if name.endswith(".jar")]
         original = work / jar_name
         original.write_bytes(archive.read(jar_name))
-    text = (ROOT / "src/main/java" / PACKAGE / "Engine.java").read_text(encoding="utf-8")
-    updates = {}
-    for name in ("refine.bin", "tags.bin"):
-        data = (work / name).read_bytes()
-        updates[PACKAGE + name] = data
-        pattern = rf'load\("{re.escape(name)}", \d+,\s*"[a-f0-9]{{64}}"\)'
-        text, count = re.subn(pattern, f'load("{name}", {len(data)},\n            "{sha256(data).hexdigest()}")', text)
-        if count != 1:
-            raise ValueError("Unexpected model resource check")
-    source = work / "Engine.java"
-    source.write_text(text, encoding="utf-8")
-    subprocess.run(["javac", "-J-XX:TieredStopAtLevel=1", "--release", "21", "-encoding", "UTF-8",
-                    "-proc:none", "-d", work, "-cp", original, source], check=True)
-    engine = PACKAGE + "Engine.class"
-    updates[engine] = (work / engine).read_bytes()
+    # Benchmark models were just trained here; generate the same manifest as tools/build.py.
+    spec = spec_from_file_location("model_bundle", ROOT / "tools/model_bundle.py")
+    bundle = module_from_spec(spec)
+    spec.loader.exec_module(bundle)
+    updates = {PACKAGE + name: data for name, data in bundle.resources(work, verify=False).items()}
     jar = BytesIO()
     replace(original, jar, updates)
     replace(plugin, base / "hayate.zip", {jar_name: jar.getvalue()})

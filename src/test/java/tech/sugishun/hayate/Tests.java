@@ -180,6 +180,12 @@ public final class Tests {
     }
 
     private static void migration() throws Exception {
+        var raw = new Settings(true, List.of(), "", "raw");
+        eq(analyze(raw, "　関西国際空港 。  "), List.of("関西", "国際", "空港", "。"));
+        eq(analyze(new Settings(false, List.of(), "", "RAW"), " 。 "), List.of("。"));
+        invalid(() -> new HayateAnalyzerFactory(raw));
+        invalid(() -> new HayateTokenizerFactory(new Settings(true, List.of(), "", "raw", true, 2, "")));
+        invalid(() -> new HayateTokenizerFactory(new Settings(true, List.of(), "", "raw", false, -1, "/箱根山-箱根/")));
         String airport = "関西国際空港";
         eq(analyze(DEFAULT, airport), List.of("関西", airport, "国際", "空港"));
         eq(analyze(new Settings(true, List.of(), "", "NORMAL"), airport), List.of(airport));
@@ -237,6 +243,7 @@ public final class Tests {
         filters();
         user();
         reuse();
+        CoreParityTests.run();
         PosTagsTests.run();
         DictionaryTests.run();
         StopTests.run();

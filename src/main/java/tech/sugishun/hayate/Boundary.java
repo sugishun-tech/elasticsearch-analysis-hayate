@@ -5,7 +5,7 @@ import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
 
 /**
- * Hayate 0.5.0 HPLEX002 classifier. Offsets match precision/internal.h.
+ * Hayate HPLEX002 classifier. Offsets match precision/internal.h.
  * The immutable model and derived tables can be shared by all tokenizers.
  */
 final class Boundary {

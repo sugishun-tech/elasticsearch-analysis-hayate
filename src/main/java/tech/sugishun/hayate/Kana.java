@@ -1,6 +1,6 @@
 package tech.sugishun.hayate;
 
-/** Width and voicing rules of hayate 0.5.0. Offsets always refer to the original UTF-16 text. */
+/** Width and voicing rules of hayate. Offsets always refer to the original UTF-16 text. */
 final class Kana {
     private Kana() {}
 

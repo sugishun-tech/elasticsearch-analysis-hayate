@@ -79,7 +79,7 @@ CPU 2 が利用できない環境では `--cpu` を省略すると利用可能�
 ```bash
 python benchmarks/analysis/run.py --cpu 2 \
   --es-home /opt/elasticsearch-9.6.0 \
-  --plugin build/distributions/analysis-hayate-0.2.0-es9.zip
+  --plugin "build/distributions/analysis-hayate-$(cat VERSION)-es9.zip"
 ```
 
 保存済みの時間、順位、固定例、形態素集計から表だけを再生成する場合は次を実行する。出力先にはコピーを指定する。元の文を必要とする形態素の再採点には `python benchmarks/analysis/accuracy.py build/analysis-実行ID` を使う。

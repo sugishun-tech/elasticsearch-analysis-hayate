@@ -25,8 +25,10 @@ public final class HayateTokenizerFactory implements TokenizerFactory {
         try {
             mode = completion ? Mode.NORMAL : name.isEmpty() ? Mode.SEARCH : Mode.valueOf(name.toUpperCase(Locale.ROOT));
         } catch (IllegalArgumentException e) {
-            throw new IllegalArgumentException("mode must be normal, search or extended", e);
+            throw new IllegalArgumentException("mode must be normal, search, extended or raw", e);
         }
+        if (mode == Mode.RAW && (analyzer || settings.nbestCost() > 0 || !settings.nbestExamples().isEmpty()))
+            throw new IllegalArgumentException("raw requires hayate_tokenizer without N-best");
         List<String> rules = AnalysisFiles.load("user_dictionary_rules", settings.userDictionaryRules(),
                                                settings.dictionaryFile());
         dictionary = rules.isEmpty() ? UserDictionary.EMPTY : new UserDictionary(rules, settings.lenient());

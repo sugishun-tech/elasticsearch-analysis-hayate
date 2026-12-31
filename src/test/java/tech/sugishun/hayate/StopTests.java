@@ -22,7 +22,7 @@ final class StopTests {
         @Override public String stopwordsValue() { return ""; }
     }
 
-    private static void check(WhitespaceTokenizer source, TokenStream stream, String text,
+    private static int check(WhitespaceTokenizer source, TokenStream stream, String text,
                               String... expected) throws IOException {
         source.setReader(new StringReader(text));
         try (stream) {
@@ -37,6 +37,7 @@ final class StopTests {
             stream.end();
             if (!result.equals(List.of(expected)) || offset.endOffset() != text.length())
                 throw new AssertionError("Filter on [" + text + "]: " + result + ", end " + offset.endOffset());
+            return position.getPositionIncrement();
         }
     }
 
@@ -77,8 +78,10 @@ final class StopTests {
         var suggest = new JaStopFactory(combined).create(source);
         check(source, suggest, "IT の 求人 の", "求人/3", "の/1*");
         check(source, suggest, "IT の 求人 の ", "求人/3");
-        check(source, suggest, "の IT", "IT/2*");
-        check(source, suggest, "の IT ");
+        if (check(source, suggest, "の IT", "IT/2*") != 0
+                || check(source, suggest, "の IT ") != 2
+                || check(source, suggest, "東京 の IT ", "東京/1") != 2)
+            throw new AssertionError("Wrong final position gap after discarded stopwords");
         check(source, suggest, "");
         check(source, suggest, "東京", "東京/1");
 

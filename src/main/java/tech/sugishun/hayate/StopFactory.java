@@ -118,8 +118,11 @@ public final class StopFactory implements TokenFilterFactory {
             // Obtain the final corrected offset and preserve the upstream end attributes.
             clearAttributes();
             input.end();
+            boolean keep = offset.endOffset() == lastEnd;
+            // Include discarded positions in the final gap, also for multi-valued fields.
+            if (!keep) position.setPositionIncrement(position.getPositionIncrement() + step);
             finished = captureState();
-            if (offset.endOffset() != lastEnd) return false;
+            if (!keep) return false;
             restoreState(candidate);
             position.setPositionIncrement(step);
             keyword.setKeyword(true);

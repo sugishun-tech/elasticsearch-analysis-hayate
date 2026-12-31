@@ -17,6 +17,6 @@ public final class CompletionAnalyzerFactory implements AnalyzerFactory {
     }
 
     @Override public Analyzer create() {
-        return new WidthAnalyzer(tokenizer, completion::create, false);
+        return new WidthAnalyzer(tokenizer, completion::create);
     }
 }

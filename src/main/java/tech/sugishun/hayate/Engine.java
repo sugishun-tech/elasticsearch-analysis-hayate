@@ -7,23 +7,35 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 import java.util.Map;
+import java.util.Properties;
 
-/** One immutable set of the original hayate 0.5.0 model tables per plugin class loader. */
+/** One immutable set of Hayate model tables per plugin class loader. */
 final class Engine {
     static final Engine INSTANCE = new Engine();
     private final Boundary boundary;
     private final Tags tags;
 
-    record Token(String surface, int start, int end, Tags.Tag tag) {}
-
-    private Engine() {
-        boundary = new Boundary(load("refine.bin", 6244784,
-            "aadd593e909f015a1e9eef72d02739c8bdb1fb40592cdf26bf5148e9abdefea8"));
-        tags = new Tags(load("tags.bin", 45069546,
-            "31c85cbc46aeb0a1b9bfe3135b47e3a02030cea157eb3ba59843ce47957db242"));
+    record Token(String surface, int start, int end, Tags.Tag tag, boolean userDefined) {
+        Token(String surface, int start, int end, Tags.Tag tag) {
+            this(surface, start, end, tag, false);
+        }
     }
 
-    private static byte[] load(String name, int size, String expected) {
+    private Engine() {
+        Properties models = new Properties();
+        try (InputStream in = Engine.class.getResourceAsStream("models.properties")) {
+            if (in == null) throw new IOException("Missing bundled model manifest");
+            models.load(in);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+        boundary = new Boundary(load(models, "refine.bin"));
+        tags = new Tags(load(models, "tags.bin"));
+    }
+
+    private static byte[] load(Properties models, String name) {
+        int size = Integer.parseInt(models.getProperty(name + ".size"));
+        String expected = models.getProperty(name + ".sha256");
         try (InputStream in = Engine.class.getResourceAsStream(name)) {
             if (in == null) throw new IOException("Missing bundled model: " + name);
             byte[] data = new byte[size];
@@ -41,8 +53,10 @@ final class Engine {
     }
 
     static boolean white(int c) {
-        return c == ' ' || (9 <= c && c <= 13) || c == 0x3000 || c == 0xa0 ||
-            (c >= 0x2000 && c <= 0x200a) || c == 0x2028 || c == 0x2029;
+        // Unicode White_Space, kept in sync with white() in hayate.c.
+        return c == ' ' || (9 <= c && c <= 13) || c == 0x85 || c == 0xa0 || c == 0x1680 ||
+            (c >= 0x2000 && c <= 0x200a) || c == 0x2028 || c == 0x2029 ||
+            c == 0x202f || c == 0x205f || c == 0x3000;
     }
 
     /** Analyze a single run between spaces. All returned offsets are original UTF-16 indices. */
@@ -99,8 +113,9 @@ final class Engine {
         start = 0;
         for (int i = 0; i < count; i++) {
             int end = start + words[i].length();
-            Tags.Tag tag = overrides.isEmpty() ? labels[i] : overrides.getOrDefault(start, labels[i]);
-            tokens[i] = new Token(words[i], start, end, tag);
+            Tags.Tag override = overrides.isEmpty() ? null : overrides.get(start);
+            Tags.Tag tag = override == null ? labels[i] : override.withSurface(words[i]);
+            tokens[i] = new Token(words[i], start, end, tag, override != null);
             start = end;
         }
         return tokens;

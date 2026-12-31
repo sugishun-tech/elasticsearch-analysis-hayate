@@ -104,6 +104,12 @@ def exercise(base):
     require(terms == "すもも も もも も もも の うち".split(), f"Unexpected surfaces: {terms}")
     require(offsets == [(0, 3), (3, 4), (4, 6), (6, 7), (7, 9), (9, 10), (10, 12)],
             f"Unexpected offsets: {offsets}")
+    terms, offsets = analyze("　関西国際空港\u202fﾊﾟﾝ工場 。", tokenizer={
+        "type": TOKENIZER, "mode": "raw",
+        "user_dictionary_rules": ["パン工場\t*\t名詞\tパンコウジョウ\t*\t*\t0"],
+    })
+    require(terms == ["関西", "国際", "空港", "ﾊﾟﾝ工場", "。"] and
+            offsets == [(1, 3), (3, 5), (5, 7), (8, 13), (14, 15)], f"Raw: {terms}, {offsets}")
     terms, offsets = analyze("東京で働いた。", analyzer="hayate")
     require("働く" in terms and offsets[terms.index("働く")] == (3, 6), f"Analyzer: {terms}, {offsets}")
     terms, _ = analyze("東京で働いた。", tokenizer=TOKENIZER,

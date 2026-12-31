@@ -94,6 +94,19 @@ final class NumberTests {
         check(collect(filter), List.of(new Item("32000", 0, 4), new Item("1500", 5, 10),
                                       new Item("１．２．３", 11, 16)));
 
+        var punctuation = new HayateTokenizer(UserDictionary.EMPTY, false);
+        punctuation.setReader(new StringReader("１，５００．"));
+        check(collect(factory.create(punctuation)), List.of(new Item("1500", 0, 5), new Item("．", 5, 6)));
+        Item one = new Item("一", 0, 1);
+        Item comma = new Item(",", 1, 2);
+        Item afterGap = new Item("二", 3, 4);
+        check(collect(factory.create(tokens(one, comma, afterGap))),
+              List.of(new Item("1", 0, 1), comma, new Item("2", 3, 4)));
+        Item two = new Item("二", 2, 3);
+        Item alias = new Item("B", 2, 3, 0, 1, false);
+        check(collect(factory.create(tokens(one, comma, two, alias))),
+              List.of(new Item("1", 0, 1), comma, two, alias));
+
         Item keyword = new Item("五", 5, 6, 1, 1, true);
         check(collect(factory.create(tokens(
             new Item("三", 0, 1, 3, 1, false), new Item("．", 1, 2), new Item("二", 2, 3),

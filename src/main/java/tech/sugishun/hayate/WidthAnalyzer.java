@@ -11,12 +11,10 @@ import org.apache.lucene.analysis.cjk.CJKWidthCharFilter;
 final class WidthAnalyzer extends Analyzer {
     private final HayateTokenizerFactory tokenizer;
     private final UnaryOperator<TokenStream> filters;
-    private final boolean lowercaseNormalization;
 
-    WidthAnalyzer(HayateTokenizerFactory tokenizer, UnaryOperator<TokenStream> filters, boolean lowercaseNormalization) {
+    WidthAnalyzer(HayateTokenizerFactory tokenizer, UnaryOperator<TokenStream> filters) {
         this.tokenizer = tokenizer;
         this.filters = filters;
-        this.lowercaseNormalization = lowercaseNormalization;
     }
 
     @Override protected TokenStreamComponents createComponents(String field) {
@@ -27,6 +25,7 @@ final class WidthAnalyzer extends Analyzer {
     @Override protected Reader initReader(String field, Reader reader) { return new CJKWidthCharFilter(reader); }
     @Override protected Reader initReaderForNormalization(String field, Reader reader) { return initReader(field, reader); }
     @Override protected TokenStream normalize(String field, TokenStream input) {
-        return lowercaseNormalization ? new LowerCaseFilter(input) : input;
+        // Prefix and wildcard queries must use the same case as indexed terms.
+        return new LowerCaseFilter(input);
     }
 }

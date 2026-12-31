@@ -23,6 +23,6 @@ public final class HayateAnalyzerFactory implements AnalyzerFactory {
         return new WidthAnalyzer(tokenizer, input -> {
             var content = Filters.stop(Filters.baseForm(input), PosTags.defaults());
             return Filters.stem(new StopFilter(content, words), 4);
-        }, true);
+        });
     }
 }

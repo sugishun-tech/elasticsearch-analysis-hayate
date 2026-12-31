@@ -7,6 +7,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Random;
+import org.apache.lucene.analysis.TokenStream;
 import org.apache.lucene.analysis.Tokenizer;
 import org.apache.lucene.analysis.tokenattributes.CharTermAttribute;
 import org.apache.lucene.analysis.tokenattributes.OffsetAttribute;
@@ -21,13 +22,17 @@ final class GraphTests {
             false, cost, examples)).create();
     }
 
-    /** Each reachable position corresponds to exactly one source boundary, even for stacked paths. */
     private static List<String> collect(Tokenizer t, String text) throws IOException {
+        return collect(t, t, text);
+    }
+
+    /** Each reachable position corresponds to exactly one source boundary, even for stacked paths. */
+    private static List<String> collect(Tokenizer source, TokenStream t, String text) throws IOException {
         var result = new ArrayList<String>();
         var vertices = new HashMap<Integer, Integer>();
         vertices.put(0, 0);
         int position = -1;
-        t.setReader(new StringReader(text));
+        source.setReader(new StringReader(text));
         try (t) {
             var term = t.getAttribute(CharTermAttribute.class);
             var pos = t.getAttribute(PositionIncrementAttribute.class);
@@ -40,8 +45,8 @@ final class GraphTests {
                 Integer previous = vertices.putIfAbsent(end, off.endOffset());
                 if (len.getPositionLength() < 1 || !Integer.valueOf(off.startOffset()).equals(vertices.get(position))
                         || previous != null && previous != off.endOffset()
-                        || !text.substring(off.startOffset(), off.endOffset()).contentEquals(term)
-                        || t.getAttribute(Morphology.class).tag() == null)
+                        || (source == t && (!text.substring(off.startOffset(), off.endOffset()).contentEquals(term)
+                            || t.getAttribute(Morphology.class).tag() == null)))
                     throw new AssertionError("Broken token graph: " + text + " at " + position + " / " + term);
                 result.add(term.toString());
             }
@@ -70,6 +75,11 @@ final class GraphTests {
         if (!collect(high, "https://example.jp/a").equals(List.of("https://example.jp/a")))
             throw new AssertionError("protected URL");
         var extreme = tokenizer("extended", Integer.MAX_VALUE, "");
+        var search = tokenizer("search", Integer.MAX_VALUE, "");
+        var query = new CompletionFilter(search, true);
+        var numbers = new NumberFactory().create(search);
+        collect(search, query, "とうきょうと");
+        collect(search, query, "すしとうきょう");
         var random = new Random(20261230);
         var parts = List.of("成田", "東京", "空港", "研究", "寿司", "会社", "大学", "検索", "ABC", "🍱", "𠮷",
                             "ｶﾞ", "、", " ", "　", "で", "働いた", "屋", "山", "テスト", "1223", "犬");
@@ -80,6 +90,8 @@ final class GraphTests {
             if (!new HashSet<>(collect(high, text)).containsAll(collect(normal, text)))
                 throw new AssertionError("Nonmonotonic nbest_cost: " + text);
             collect(extreme, text);
+            collect(search, query, text);
+            collect(search, numbers, text);
         }
         System.out.println("Graph OK: example calibration, protected spans, rules, 300 seeded inputs");
     }

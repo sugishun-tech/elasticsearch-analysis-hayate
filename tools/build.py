@@ -13,10 +13,11 @@ from urllib.request import urlopen
 from io import BytesIO
 from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile, ZipInfo
 
+import model_bundle
+
 ROOT = Path(__file__).resolve().parents[1]
 BUILD = ROOT / "build"
 SRC = ROOT / "src/main"
-DIST = BUILD / "distributions"
 VERSION = (ROOT / "VERSION").read_text().strip()
 TARGETS = {"8": ("8.19.0", "9.12.2", 17), "9": ("9.0.0", "10.1.0", 21)}
 PACKAGE = "tech.sugishun.hayate"
@@ -78,8 +79,11 @@ def verify_archive(dest, jar_name):
         if [n for n in plugin.namelist() if n.endswith(".jar")] != [jar_name]:
             sys.exit("Unexpected runtime dependency in plugin ZIP")
         with ZipFile(BytesIO(plugin.read(jar_name))) as jar:
+            resources = {package + name for name in (*model_bundle.MODELS, model_bundle.MANIFEST)}
+            if not resources.issubset(jar.namelist()):
+                sys.exit("Missing Hayate models or manifest")
             for name in jar.namelist():
-                if name == "META-INF/MANIFEST.MF" or name in (package + "tags.bin", package + "refine.bin"):
+                if name == "META-INF/MANIFEST.MF" or name in resources:
                     continue
                 if not name.startswith(package) or not name.endswith(".class"):
                     sys.exit(f"Unexpected class or resource: {name}")
@@ -88,10 +92,11 @@ def verify_archive(dest, jar_name):
                     sys.exit(f"Forbidden analyzer dependency in {name}")
 
 
-def build(major, args):
+def build(major, args, models):
     es, lucene, java = TARGETS[major]
     cp = os.pathsep.join(map(str, dependencies(es, lucene, args.offline)))
-    work = BUILD / f"es{major}"
+    output = BUILD / "custom" if args.models else BUILD
+    work = output / f"es{major}"
     classes = work / "classes"
     compile_java(SRC / "java", classes, cp, java)
     jar = work / f"{NAME}-{VERSION}.jar"
@@ -99,13 +104,11 @@ def build(major, args):
         put(z, "META-INF/MANIFEST.MF", f"Manifest-Version: 1.0\r\nImplementation-Version: {VERSION}\r\n\r\n".encode())
         for f in sorted(classes.rglob("*.class")):
             put(z, f.relative_to(classes).as_posix(), f.read_bytes())
-        for filename, expected in hashes(ROOT / "models/SHA256SUMS").items():
-            content = (ROOT / filename).read_bytes()
-            if hashlib.sha256(content).hexdigest() != expected:
-                sys.exit(f"Checksum mismatch for {filename}")
-            put(z, PACKAGE.replace(".", "/") + "/" + Path(filename).name, content)
-    DIST.mkdir(parents=True, exist_ok=True)
-    dest = DIST / f"{NAME}-{VERSION}-es{major}.zip"
+        for filename, content in models.items():
+            put(z, PACKAGE.replace(".", "/") + "/" + filename, content)
+    dist = output / "distributions"
+    dist.mkdir(parents=True, exist_ok=True)
+    dest = dist / f"{NAME}-{VERSION}-es{major}.zip"
     descriptor = "stable-plugin-descriptor.properties"
     template = (SRC / descriptor).read_text()
     named = (SRC / "named_components.json").read_bytes()
@@ -138,8 +141,9 @@ def build(major, args):
             subprocess.run(["java", "-ea", "-cp", cp, PACKAGE + ".Tests", *components], check=True)
         if args.hayate:
             command = [sys.executable, ROOT / "tools/parity.py", "--classpath", cp, "--hayate", args.hayate]
-            if args.corpus:
-                command.extend(["--corpus", args.corpus])
+            for option in ("corpus", "models", "dictionary"):
+                if path := getattr(args, option):
+                    command.extend(["--" + option, path])
             subprocess.run(command, check=True)
 
 
@@ -149,13 +153,19 @@ def main():
     p.add_argument("--test", action="store_true", help="run Java tests against the packaged JAR")
     p.add_argument("--coexist", action="store_true", help="omit the three unprefixed filter aliases")
     p.add_argument("--offline", action="store_true", help="use verified local build/deps only")
-    p.add_argument("--hayate", type=Path, help="built hayate 0.5.0 checkout for C parity")
+    p.add_argument("--hayate", type=Path, help="built hayate checkout for C parity")
+    p.add_argument("--models", type=Path, help="custom directory with both models and SHA256SUMS")
+    p.add_argument("--dictionary", type=Path, help="compare a shared seven-column TSV with --hayate")
     p.add_argument("--corpus", type=Path, help="optional alternate input file for --hayate")
     args = p.parse_args()
-    if args.corpus and not args.hayate:
-        p.error("--corpus requires --hayate")
+    if (args.corpus or args.dictionary) and not args.hayate:
+        p.error("--corpus and --dictionary require --hayate")
+    try:
+        models = model_bundle.resources(args.models or ROOT / "models")
+    except (ValueError, OSError) as error:
+        p.error(str(error))
     for major in [args.es] if args.es else TARGETS:
-        build(major, args)
+        build(major, args, models)
 
 
 if __name__ == "__main__":

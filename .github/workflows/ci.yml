@@ -56,11 +56,12 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: sugishun-tech/hayate
-          ref: af1e50c1064272171cc37998bf6f328e123002e5
+          ref: refs/tags/0.5.1
           path: build/reference
           persist-credentials: false
       - name: Compile, test the packaged JAR and compare with C
         run: |
+          python3 -m unittest discover -s tools
           make -C build/reference -j2 build/hayate
           python3 tools/build.py --es "$MAJOR" --test --hayate build/reference
       - name: Install and run a disposable node

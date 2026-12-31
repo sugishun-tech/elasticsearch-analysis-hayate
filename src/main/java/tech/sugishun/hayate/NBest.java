@@ -53,7 +53,7 @@ final class NBest {
         // A normal-mode chunk is one best-path edge. Reopening each hidden
         // boundary incurs a cost. Search mode also retains its component path.
         for (int i = 0; i < words.length;) {
-            int n = Compounds.length(words, i, dictionary);
+            int n = Compounds.length(words, i);
             if (n > 1 && (mode == Mode.NORMAL || !discardCompound)) {
                 chunks[i] = n;
                 if (mode == Mode.NORMAL) {
@@ -76,14 +76,14 @@ final class NBest {
                 continue;
             }
             graph.add(word, split[i]);
-            if (!Compounds.noun(word, dictionary)) continue;
+            if (!Compounds.noun(word)) continue;
             if (chunks[i] != 0) graph.add(Compounds.join(words, i, chunks[i]), 0);
             addSplits(graph, word, margins, split[i]);
             if (mode != Mode.NORMAL && discardCompound) continue;
             // Overlapping nominal groups are allowed, but never cross user rules or punctuation.
             int joinCost = 0;
             for (int j = i + 1; j < Math.min(i + 4, words.length); j++) {
-                if (words[j].end() - word.start() > 24 || !Compounds.noun(words[j], dictionary)) break;
+                if (words[j].end() - word.start() > 24 || !Compounds.noun(words[j])) break;
                 if (split[j - 1] == 0) joinCost += 900 + 16 * margins[words[j].start()];
                 if (j + 1 - i != chunks[i]) {
                     graph.add(Compounds.join(words, i, j + 1 - i), joinCost + split[j]);

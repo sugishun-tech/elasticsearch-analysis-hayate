@@ -94,6 +94,13 @@ public final class RegistryTest {
                 .tokenizer(tokenizer).explain(true), registry, null, 10000);
             System.out.println(detail);
             if (!detail.toString().contains("はたらいた")) throw new AssertionError("Missing reading");
+            Files.writeString(env.configDir().resolve("jobs.tsv"),
+                "\ufeff#求人\t募集\t名詞\tボシュウ\t*\t*\t-1\nﾊﾟﾝ工場\t*\t名詞\tパンコウジョウ\t*\t*\t0\n");
+            compare(registry, new AnalyzeAction.Request().text("　#求人\u202fパン工場 。").tokenizer(Map.of(
+                    "type", tokenizer, "mode", "raw", "user_dictionary", "jobs.tsv")).addTokenFilter("hayate_baseform"),
+                    new Term("募集", 1, 4, 0, 1),
+                    new Term("パン工場", 5, 9, 1, 1),
+                    new Term("。", 10, 11, 2, 1));
             migration(registry, env.configDir(), Boolean.parseBoolean(args[1]));
             index(registry.getAnalyzer("hayate"));
             configured(registry);

@@ -2,7 +2,7 @@ package tech.sugishun.hayate;
 
 import java.util.Arrays;
 
-/** Protect structured tokens in one whitespace-free run, following hayate 0.5.0. */
+/** Protect structured tokens in one whitespace-free run, following the C implementation. */
 final class Spans {
     static final byte LOCKED = 2;
     private final int[] cp;
@@ -29,6 +29,9 @@ final class Spans {
                 i++;
                 continue;
             }
+            // A word, number or C# may have consumed the first scalar of a keycap.
+            if (end > i + 1 && end < n && (cp[end] == 0xfe0f || cp[end] == 0x20e3)
+                    && text.keycapEnd(end - 1) != end - 1) end--;
             while (end < n && mark(cp[end])) end++;
             if (i > 0) cuts[i - 1] = 1;
             Arrays.fill(cuts, i, end - 1, LOCKED);
@@ -221,6 +224,13 @@ final class Spans {
             || (c >= 0x1f3fb && c <= 0x1f3ff);
     }
 
+    private int keycapEnd(int i) {
+        int c = at(i);
+        if (!digit(c) && c != '#' && c != '*') return i;
+        int k = i + (at(i + 1) == 0xfe0f ? 2 : 1);
+        return at(k) == 0x20e3 ? k + 1 : i;
+    }
+
     private int span(int i) {
         int c = at(i);
         if (flag(c)) return i + (flag(at(i + 1)) ? 2 : 1);
@@ -232,10 +242,8 @@ final class Spans {
                 j += 2;
             }
         }
-        if (digit(c) || c == '#' || c == '*') {
-            int k = i + (at(i + 1) == 0xfe0f ? 2 : 1);
-            if (at(k) == 0x20e3) return k + 1;
-        }
+        int keycap = keycapEnd(i);
+        if (keycap != i) return keycap;
         if (latin(c) || digit(c) || c == '_') return word(i);
         if (c == '#' || c == '@') return social(i);
         if (c == '.' && at(i + 1) == 'n' && at(i + 2) == 'e' && at(i + 3) == 't') return word(i + 1);

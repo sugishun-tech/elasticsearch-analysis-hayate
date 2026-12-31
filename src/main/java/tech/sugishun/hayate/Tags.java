@@ -5,7 +5,7 @@ import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 
-/** Decoder for hayate 0.5.0 HTAG0001. All per-sentence state is local to tag(). */
+/** Decoder for hayate HTAG0001. All per-sentence state is local to tag(). */
 final class Tags {
     record Tag(String lemma, String pos, String reading, String inflectionType,
                String inflectionForm, boolean unknown, String subcategory) {
@@ -13,6 +13,12 @@ final class Tags {
         Tag(String lemma, String pos, String reading, String inflectionType,
             String inflectionForm, boolean unknown) {
             this(lemma, pos, reading, inflectionType, inflectionForm, unknown, "*");
+        }
+
+        // A missing lemma in either dictionary falls back to the original spelling.
+        Tag withSurface(String surface) {
+            return lemma.equals("*") ? new Tag(surface, pos, reading, inflectionType, inflectionForm,
+                                                unknown, subcategory) : this;
         }
     }
 
@@ -43,7 +49,7 @@ final class Tags {
         int poolBytes = data.getInt();
         int base = data.getInt();
         firstCold = data.getInt();
-        // The C CLI's preformatted output lines are skipped.
+        // The C CLI's preformatted output lines need no resident copy.
         long words = DIRECT_SIZE + 2L * (hotSize + (long) coldSize)
             + 5L * records + 8L * groupCount + 4L * nodeCount;
         long bytes = HEADER + 4L * words + 8L * (records - (long) base + firstCold) + poolBytes;
@@ -59,6 +65,7 @@ final class Tags {
         table = new int[(int) words];
         data.asIntBuffer().get(table);
         pool = Arrays.copyOfRange(model, model.length - poolBytes, model.length);
+        validate(data, base, records, groupCount, nodeCount);
 
         grammar = new Grammar[groupCount];
         for (int i = 0; i < groupCount; i++) {
@@ -69,6 +76,44 @@ final class Tags {
         common = new Tag[Math.min(8192, firstCold)];
         for (int id = 3; id < common.length; id++) {
             common[id] = decode(id);
+        }
+    }
+
+    private static void requireIndex(int value, int limit) {
+        if (value < 0 || value >= limit) throw new IllegalArgumentException("Invalid HTAG0001 table reference");
+    }
+
+    // Mirror tags.c validation before constructing the cache or resolving any trees.
+    // Children are either earlier nonzero node IDs or concrete dictionary records.
+    private static void checkAction(int action, int nodeLimit, int records) {
+        int id = action & Integer.MAX_VALUE;
+        if (action < 0 ? id == 0 || id >= nodeLimit : id < 3 || id >= records)
+            throw new IllegalArgumentException("Invalid HTAG0001 tree action");
+    }
+
+    private void validate(ByteBuffer data, int base, int records, int groupCount, int nodeCount) {
+        for (int i = 0; i < DIRECT_SIZE; i++) requireIndex(table[i], base);
+        for (int i = DIRECT_SIZE + 1; i < entries; i += 2) requireIndex(table[i], base);
+        for (int i = entries; i < groups; i += 5) {
+            int tree = table[i];
+            if (tree != 0) checkAction(tree, nodeCount, 0); // roots must be nodes
+            requireIndex(table[i + 1], groupCount);
+            for (int k = 2; k < 5; k++) requireIndex(table[i + k], pool.length);
+        }
+        for (int i = groups; i < nodes; i += 8)
+            for (int k = 0; k < 4; k++) requireIndex(table[i + k], pool.length);
+        for (int i = 1; i < nodeCount; i++) {
+            int node = nodes + 4 * i;
+            requireIndex(table[node], 12);
+            checkAction(table[node + 2], i, records);
+            checkAction(table[node + 3], i, records);
+        }
+        data.position(HEADER + table.length * 4);
+        for (int i = 0; i < records - base + firstCold; i++) {
+            int start = data.getInt(), length = data.getInt();
+            requireIndex(start, pool.length);
+            if (length < 0 || length > pool.length - start)
+                throw new IllegalArgumentException("Invalid HTAG0001 output line");
         }
     }
 
@@ -215,10 +260,7 @@ final class Tags {
                                     true, g.subcategory());
             } else {
                 Tag tag = id < common.length ? common[id] : decode(id);
-                result[i] = tag.lemma().equals("*")
-                    ? new Tag(surfaces[i], tag.pos(), tag.reading(), tag.inflectionType(), tag.inflectionForm(),
-                              false, tag.subcategory())
-                    : tag;
+                result[i] = tag.withSurface(surfaces[i]);
             }
         }
         return result;

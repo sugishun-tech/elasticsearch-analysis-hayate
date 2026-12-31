@@ -16,7 +16,7 @@ final class HayateTokenizer extends Tokenizer {
     private final boolean discardPunctuation, discardCompound;
     private final Mode mode;
     private final PositionLengthAttribute span = addAttribute(PositionLengthAttribute.class);
-    enum Mode { NORMAL, SEARCH, EXTENDED }
+    enum Mode { NORMAL, SEARCH, EXTENDED, RAW }
     private final NBest nbest;
     private List<NBest.Step> graph;
     private int compoundLength, compoundEnd, unknownOffset;
@@ -36,9 +36,9 @@ final class HayateTokenizer extends Tokenizer {
     HayateTokenizer(UserDictionary dictionary, boolean discardPunctuation, Mode mode, boolean discardCompound, NBest nbest) {
         this.nbest = nbest;
         this.mode = mode;
-        this.discardCompound = discardCompound;
+        this.discardCompound = mode == Mode.RAW || discardCompound;
         this.dictionary = dictionary;
-        this.discardPunctuation = discardPunctuation;
+        this.discardPunctuation = mode != Mode.RAW && discardPunctuation;
         addAttributeImpl(morphology);
     }
 
@@ -64,7 +64,7 @@ final class HayateTokenizer extends Tokenizer {
 
     private boolean readRun() throws IOException {
         int c;
-        do { c = read(); } while (discardPunctuation && c >= 0 && Engine.white(c));
+        do { c = read(); } while ((mode == Mode.RAW || discardPunctuation) && c >= 0 && Engine.white(c));
         if (c < 0) return false;
         base = consumed - 1;
         boolean whitespace = Engine.white(c);
@@ -149,7 +149,7 @@ final class HayateTokenizer extends Tokenizer {
                 if ((mode == Mode.NORMAL || !discardCompound) && next >= compoundEnd &&
                         next + 1 < tokens.length && item.tag().pos().equals("名詞") &&
                         tokens[next + 1].tag().pos().equals("名詞") && !item.tag().unknown()) {
-                    int length = Compounds.length(tokens, next, dictionary);
+                    int length = Compounds.length(tokens, next);
                     if (length > 1) {
                         compoundEnd = next + length;
                         if (mode == Mode.NORMAL) {

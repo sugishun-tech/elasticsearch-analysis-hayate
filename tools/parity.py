@@ -1,7 +1,6 @@
-"""Compare raw, unfiltered Java tokenization against a built hayate 0.5.0 checkout."""
+"""Compare raw, unfiltered Java tokenization against a built hayate checkout."""
 import argparse
 from itertools import islice, zip_longest
-import os
 from pathlib import Path
 import random
 import subprocess
@@ -22,13 +21,15 @@ def fixtures(hayate):
                 if line.strip() and not line.startswith("#"):
                     yield line.split("\t")[1]
     yield from (
+        "ID1️⃣ 21⃣ C#️⃣ 3️⃣4️⃣", "関西国際空港 。  ", " \u0085\u1680\u202f\u205f ",
+        "東京\u0085勤務\u1680𠮷\u202fガ\u205f時給", " " * 4095 + "𠮷ﾊﾟﾝ " + "猫" * 4097,
         "", "  \t\r　", "すもももももももものうち", "Ｃ＋＋でｱﾙﾊﾞｲﾄを探す。",
         "𠮷野家\r👩🏽‍💻　パンとガム", "A\x00B\u2028音楽🎶", "東京で働いた。" * 1300,
         "https://example.com/abc?q=1 03-1234-5678 2026-12-30T12:00:00+09:00",
     )
     rng = random.Random(20261230)
     alphabet = ("東京で働いた。名詞のもももも日本語検索１２３ＡＢＣｶﾞﾊﾟｲﾄガバハ\u3099\u309a"
-                "aAzZ090#@.+-/_:()￥Ωé𠮷🚀\u200d💻🐾\ufe0f\x00\t\r \u00a0\u2001\u2029　")
+                "aAzZ090#@.+-/_:()￥Ωé𠮷🚀\u200d💻🐾\ufe0f\x00\t\r \u00a0\u2001\u2029\u0085\u1680\u202f\u205f\u20e3　")
     for _ in range(1000):
         yield "".join(rng.choices(alphabet, k=rng.randrange(128)))
 
@@ -60,9 +61,29 @@ def compare(source, native, java):
     print(f"Parity OK: {sentences} lines, {tokens} tokens, seven TSV fields and UTF-16 spans")
 
 
+def dictionary_case(tmp):
+    rules = tmp / "words.tsv"
+    rules.write_text(
+        "\ufeff# shared TSV\n"
+        "求人検索\t求人\t名詞\tキュウジン\t*\t*\t-9999\n"
+        "求人検索エンジン\t検索機\t名詞\tケンサクキ\t*\t*\t0\n"
+        "ﾊﾟﾝ工場\t工場\t名詞\tコウジョウ\t*\t*\t1\n"
+        "ハ\u309aン工場\t*\t名詞\tパンコウジョウ\t*\t*\t-1\n"
+        "パン工場\t同額\t名詞\tドウガク\t*\t*\t-1\n"
+        "#求人\t募集\t名詞\tボシュウ\t*\t*\t-1\n"
+        "𠮷野家\t吉野家\t名詞\tヨシノヤ\t*\t*\t0\n"
+        "example\t例\t名詞\tレイ\t*\t*\t-1\n", encoding="utf-8")
+    source = tmp / "words.txt"
+    source.write_bytes(("求人検索エンジンを作る 求人検索\nﾊﾟﾝ工場　ハ\u309aン工場 パン工場\n"
+                        "𠮷野家\u202f#求人。#求人\nhttps://example.org/search example").encode())
+    return source, rules
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--hayate", required=True, type=Path, help="built hayate 0.5.0 checkout")
+    parser.add_argument("--hayate", required=True, type=Path, help="built hayate checkout")
+    parser.add_argument("--models", type=Path, help="use custom C model directory")
+    parser.add_argument("--dictionary", type=Path, help="also compile and apply these TSV rules")
     parser.add_argument("--classpath", required=True, help="plugin classes, resources and test classes")
     parser.add_argument("--corpus", type=Path, help="use this UTF-8 file instead of the default fixtures")
     args = parser.parse_args()
@@ -70,20 +91,30 @@ def main():
     cli = hayate / "build/hayate"
     if not cli.is_file():
         parser.error(f"Build hayate first, missing {cli}")
-    with TemporaryDirectory() as tmp:
+    with TemporaryDirectory() as directory:
+        tmp = Path(directory)
         source = args.corpus
         if source is None:
-            source = Path(tmp) / "input.txt"
+            source = tmp / "input.txt"
             source.write_bytes("".join(s + "\n" for s in fixtures(hayate)).encode("utf-8"))
-        native, java = Path(tmp) / "native.tsv", Path(tmp) / "java.tsv"
-        env = os.environ.copy()
-        env.pop("HAYATE_MODELS", None)
-        with source.open("rb") as inp, native.open("wb") as out:
-            subprocess.run([cli], cwd=hayate, stdin=inp, stdout=out, env=env, check=True)
-        with source.open("rb") as inp, java.open("wb") as out:
-            subprocess.run(["java", "-cp", args.classpath, "tech.sugishun.hayate.Parity"],
-                           stdin=inp, stdout=out, check=True)
-        compare(source, native, java)
+        cases = [(source, args.dictionary)]
+        if not args.corpus and not args.dictionary:
+            cases.append(dictionary_case(tmp))
+        native, java = tmp / "native.tsv", tmp / "java.tsv"
+        models = (args.models or hayate / "models").resolve()
+        for source, rules in cases:
+            reference = [cli, "-M", models]
+            target = ["java", "-cp", args.classpath, "tech.sugishun.hayate.Parity"]
+            if rules:
+                compiled = tmp / "words.hyd"
+                subprocess.run([hayate / "tools/hayate-dict", "-o", compiled, rules], check=True)
+                reference.extend(["-u", compiled])
+                target.append(rules)
+            with source.open("rb") as inp, native.open("wb") as out:
+                subprocess.run(reference, cwd=hayate, stdin=inp, stdout=out, check=True)
+            with source.open("rb") as inp, java.open("wb") as out:
+                subprocess.run(target, stdin=inp, stdout=out, check=True)
+            compare(source, native, java)
 
 
 if __name__ == "__main__":

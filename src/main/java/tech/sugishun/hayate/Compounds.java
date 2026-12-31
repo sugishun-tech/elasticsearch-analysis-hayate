@@ -14,9 +14,9 @@ final class Compounds {
         "鉄道", "航空", "美術館", "博物館", "図書館", "研究所", "出版社", "商事", "工業", "製作所");
     private static final Set<String> TITLES = Set.of("員", "士", "者", "師", "官", "職", "長");
 
-    static boolean noun(Engine.Token item, UserDictionary dictionary) {
+    static boolean noun(Engine.Token item) {
         Tags.Tag tag = item.tag();
-        return tag.pos().equals("名詞") && !tag.unknown() && !dictionary.owns(tag)
+        return tag.pos().equals("名詞") && !tag.unknown() && !item.userDefined()
             && !tag.subcategory().equals("数詞");
     }
 
@@ -27,14 +27,14 @@ final class Compounds {
         };
     }
 
-    static int length(Engine.Token[] words, int start, UserDictionary dictionary) {
-        if (!noun(words[start], dictionary)) return 1;
+    static int length(Engine.Token[] words, int start) {
+        if (!noun(words[start])) return 1;
         boolean proper = name(words[start].tag());
         int best = 1;
         StringBuilder text = new StringBuilder(words[start].surface());
         for (int j = start + 1; j < Math.min(start + 4, words.length); j++) {
             Engine.Token item = words[j];
-            if (!noun(item, dictionary) || name(item.tag())) break;
+            if (!noun(item) || name(item.tag())) break;
             String head = item.surface();
             if (text.length() + head.length() > 24) break;
             text.append(head);
